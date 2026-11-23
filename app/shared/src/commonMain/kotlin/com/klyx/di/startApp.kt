@@ -1,24 +1,13 @@
 package com.klyx.di
 
-import com.klyx.AppModule
 import com.klyx.core.App
 import com.klyx.core.action.ActionRegistrationManager
 import com.klyx.core.init.InitializerManager
 import com.klyx.runtime.workspace.WorkspaceSessionManager
-import com.klyx.ui.theme.ThemeRegistry
 import kotlinx.coroutines.launch
 import org.koin.core.KoinApplication
-import org.koin.dsl.KoinAppDeclaration
-import org.koin.dsl.includes
-import org.koin.plugin.module.dsl.startKoin
-import org.koin.core.annotation.KoinApplication as AKoinApplication
 
-@AKoinApplication(modules = [AppModule::class])
-class KoinApp
-
-@IgnorableReturnValue
-fun initApp(config: KoinAppDeclaration? = null): KoinApplication {
-    val koinApplication = startKoin<KoinApp> { includes(config) }
+fun startApp(koinApplication: KoinApplication, initializeDesign: suspend () -> Unit = {}): KoinApplication {
     val koin = koinApplication.koin
     val app = App.init(koinApplication)
     val initializerManager = InitializerManager(
@@ -28,7 +17,7 @@ fun initApp(config: KoinAppDeclaration? = null): KoinApplication {
 
     app.initializer = initializerManager
     app.backgroundScope.launch {
-        ThemeRegistry.initialize()
+        initializeDesign()
         initializerManager.start()
     }
 

@@ -15,8 +15,6 @@ kotlin {
 }
 
 dependencies {
-    implementation(project(":app:shared"))
-
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.material3)
     implementation(libs.kotlinx.serialization.json)
@@ -105,4 +103,15 @@ android {
         compose = true
         buildConfig = true
     }
+}
+
+fun DependencyHandler.classicImplementation(dependencyNotation: Any): Dependency? =
+    add("classicImplementation", dependencyNotation)
+
+fun DependencyHandler.m3Implementation(dependencyNotation: Any): Dependency? =
+    add("m3Implementation", dependencyNotation)
+
+dependencies {
+    classicImplementation(project(":ui:classic"))
+    m3Implementation(project(":ui:m3"))
 }
