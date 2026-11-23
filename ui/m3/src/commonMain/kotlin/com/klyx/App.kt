@@ -6,13 +6,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 
 @Composable
-@Suppress("UNUSED_PARAMETER")
-fun App(
-    onExit: () -> Unit = {},
-    enableOnboarding: Boolean = false,
-    storageAccessGranted: Boolean = true,
-    onRequestStorageAccess: (() -> Unit)? = null,
-) {
+fun App() {
     MaterialTheme {
         Surface {
             Text("Klyx")

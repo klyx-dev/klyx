@@ -42,7 +42,8 @@ import org.koin.compose.koinInject
 @SuppressLint("UseKtx")
 class MainActivity : ComponentActivity() {
 
-    private var storagePermissionGranted by mutableStateOf(false)
+    internal var storagePermissionGranted by mutableStateOf(false)
+        private set
 
     private val storagePermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -62,6 +63,7 @@ class MainActivity : ComponentActivity() {
         App.global.declare(this)
         FileKit.init(this)
         Log.i("App", "MainActivity.onCreate")
+
         setContent {
             val settingsStore: SettingsStore = koinInject()
             val settings by settingsStore.settings.collectAsState()
@@ -95,12 +97,7 @@ class MainActivity : ComponentActivity() {
                 mutableStateOf(CrashReporter.loadPending(this))
             }
 
-            App(
-                onExit = ::finish,
-                enableOnboarding = true,
-                storageAccessGranted = storagePermissionGranted,
-                onRequestStorageAccess = ::requestStoragePermission,
-            )
+            RenderApp()
 
             pendingCrash.value?.let { report ->
                 CrashReportDialog(
