@@ -26,7 +26,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import com.composeunstyled.theme.Theme
 import com.klyx.core.action.action
-import com.klyx.document.DocumentPersistence
+import com.klyx.runtime.document.DocumentPersistence
 import com.klyx.document.UnsavedChangesDialog
 import com.klyx.lsp.EditorLsp
 import com.klyx.lsp.findReferences

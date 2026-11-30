@@ -2,7 +2,7 @@ package com.klyx.lsp
 
 import com.klyx.core.utils.actualUri
 import com.klyx.core.utils.relativeTo
-import com.klyx.editor.DocumentJump
+import com.klyx.runtime.editor.DocumentJump
 import com.klyx.runtime.workspace.Document
 import com.klyx.runtime.workspace.DocumentLocation
 import com.klyx.runtime.workspace.EditorGroupId

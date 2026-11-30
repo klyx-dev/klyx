@@ -68,8 +68,7 @@ import com.composeunstyled.UnstyledDropdownMenu
 import com.composeunstyled.theme.Theme
 import com.klyx.core.action.action
 import com.klyx.core.utils.relativeTo
-import com.klyx.document.DocumentPersistence
-import com.klyx.editor.EditorStore
+import com.klyx.runtime.document.DocumentPersistence
 import com.klyx.lsp.CodeAction
 import com.klyx.lsp.Diagnostic
 import com.klyx.lsp.DiagnosticSeverity
@@ -98,9 +97,10 @@ import com.klyx.runtime.action.PromotePreviewDocument
 import com.klyx.runtime.action.SaveActiveDocument
 import com.klyx.runtime.action.SaveAllDocuments
 import com.klyx.runtime.action.SplitEditor
+import com.klyx.editor.EditorStack
+import com.klyx.runtime.editor.EditorStore
 import com.klyx.runtime.settings.SettingsStore
 import com.klyx.runtime.workspace.Document
-import com.klyx.runtime.workspace.DocumentId
 import com.klyx.runtime.workspace.DocumentLocation
 import com.klyx.runtime.workspace.EditorGroup
 import com.klyx.runtime.workspace.EditorGroupId
@@ -827,7 +827,7 @@ private fun EditorPane(
 
     Box(modifier = modifier) {
         EditorStack(
-            activeDocumentId = activeDocumentId,
+            selectedId = activeDocumentId,
             documents = openedDocuments,
             modifier = Modifier.fillMaxSize(),
         ) { document, active ->
@@ -1295,35 +1295,6 @@ private fun editorTheme(): EditorTheme = EditorTheme(
     contextMenuDividerColor = Theme[colors][border].toArgb(),
     fontFamily = currentFontFamily(),
 )
-
-@Composable
-private fun EditorStack(
-    activeDocumentId: DocumentId?,
-    documents: List<Document>,
-    modifier: Modifier = Modifier,
-    content: @Composable (Document, Boolean) -> Unit,
-) {
-    Layout(
-        modifier = modifier,
-        content = {
-            documents.forEach { document ->
-                key(document.id) {
-                    content(document, activeDocumentId == document.id)
-                }
-            }
-        },
-    ) { measurables, constraints ->
-        val placeables = measurables.map { it.measure(constraints) }
-        layout(width = constraints.maxWidth, height = constraints.maxHeight) {
-            placeables.forEachIndexed { index, placeable ->
-                val document = documents[index]
-                if (document.id == activeDocumentId) {
-                    placeable.place(0, 0)
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun EmptyEditorArea(

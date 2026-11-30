@@ -1,8 +1,7 @@
-package com.klyx.document
+package com.klyx.runtime.document
 
 import com.klyx.core.App
-import com.klyx.editor.EditorStore
-import com.klyx.lsp.termuxSnapshotSource
+import com.klyx.runtime.editor.EditorStore
 import com.klyx.runtime.settings.SettingsStore
 import com.klyx.runtime.settings.settingsFile
 import com.klyx.runtime.workspace.Document
@@ -11,6 +10,7 @@ import com.klyx.runtime.workspace.Workspace
 import com.klyx.runtime.workspace.WorkspaceSessionManager
 import com.klyx.runtime.workspace.workspaceSessionFile
 import io.github.lumkit.sweeteditor.SweetEditorController
+import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.path
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -30,15 +30,22 @@ import kotlinx.coroutines.withContext
 import org.koin.core.annotation.Single
 import kotlin.time.Duration.Companion.milliseconds
 
+fun interface ReadOnlyDocumentPolicy {
+    fun isReadOnly(file: PlatformFile): Boolean
+}
+
 data class SavedDocument(val document: Document, val text: String)
 
-/** Owns disk writes and editor save policy independently of language servers. */
+/**
+ * owns disk writes and editor save policy independently of language servers.
+ */
 @Single
 class DocumentPersistence(
     private val workspace: Workspace,
     private val editors: EditorStore,
     private val settings: SettingsStore,
     private val sessions: WorkspaceSessionManager,
+    private val readOnlyPolicies: List<ReadOnlyDocumentPolicy>,
 ) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val bindings = mutableMapOf<SweetEditorController, () -> Unit>()
@@ -51,7 +58,7 @@ class DocumentPersistence(
 
     fun isReadOnly(document: Document): Boolean {
         val file = workspace.resolve(document)
-        return termuxSnapshotSource(file) != null || isWorkspaceSessionFile(file, App.global.workspaceSessionFile)
+        return readOnlyPolicies.any { it.isReadOnly(file) } || isWorkspaceSessionFile(file, App.global.workspaceSessionFile)
     }
 
     fun bindEditor(document: Document, controller: SweetEditorController) {
@@ -129,7 +136,7 @@ class DocumentPersistence(
         pendingSaves.clear()
         if (discard) {
             writes.withLock {
-                // Other splits may still display this document after one split closes.
+                // other splits may still display this document after one split closes.
                 request.documentIds.forEach { id ->
                     val text = workspace.buffers.value[id]?.savedText ?: return@forEach
                     editors.controllersFor(id).forEach { it.loadDocument(text = text) }
@@ -160,7 +167,7 @@ class DocumentPersistence(
     private suspend fun flushAndExit(exit: () -> Unit) {
         try {
             sessions.saveCurrentSession()
-            // An edit may have arrived while the backup was being written.
+            // an edit may have arrived while the backup was being written.
             if (workspace.buffers.value.values.any { it.isDirty }) requestExit(exit)
             else exit()
         } catch (failure: CancellationException) {

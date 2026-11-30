@@ -4,8 +4,9 @@ import com.klyx.core.action.Action
 import com.klyx.runtime.workspace.DocumentId
 import com.klyx.runtime.workspace.DocumentLocation
 import io.github.vinceglb.filekit.PlatformFile
+import io.github.vinceglb.filekit.name
+import kotlinx.io.files.Path
 import kotlinx.serialization.Serializable
-import okio.Path
 
 /**
  * Opens a document into the active editor group, creating the first group if the workspace has none.
@@ -30,6 +31,13 @@ fun OpenDocument(path: Path, preview: Boolean = false): OpenDocument =
     OpenDocument(
         location = DocumentLocation.Platform(PlatformFile(path.toString())),
         name = path.name,
+        preview = preview
+    )
+
+fun OpenDocument(file: PlatformFile, preview: Boolean = false): OpenDocument =
+    OpenDocument(
+        location = DocumentLocation.Platform(file),
+        name = file.name,
         preview = preview
     )
 

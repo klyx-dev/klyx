@@ -20,11 +20,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.composeunstyled.Text
 import com.composeunstyled.theme.Theme
-import com.klyx.editor.EditorStore
 import com.klyx.lsp.EditorLsp
 import com.klyx.lsp.TermuxBridge
 import com.klyx.lsp.TermuxPermissionConsent
 import com.klyx.lsp.ensureSession
+import com.klyx.runtime.editor.EditorStore
 import com.klyx.runtime.workspace.Workspace
 import com.klyx.ui.components.KxButton
 import com.klyx.ui.components.KxButtonVariant

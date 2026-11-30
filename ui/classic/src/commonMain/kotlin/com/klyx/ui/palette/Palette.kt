@@ -31,12 +31,12 @@ import androidx.compose.ui.unit.dp
 import com.composeunstyled.Text
 import com.composeunstyled.theme.Theme
 import com.klyx.core.action.action
-import com.klyx.editor.DocumentJump
-import com.klyx.editor.EditorStore
 import com.klyx.lsp.EditorLsp
 import com.klyx.lsp.rememberCursor
 import com.klyx.runtime.action.ActivateDocument
 import com.klyx.runtime.action.OpenDocument
+import com.klyx.runtime.editor.DocumentJump
+import com.klyx.runtime.editor.EditorStore
 import com.klyx.runtime.workspace.Document
 import com.klyx.runtime.workspace.DocumentLocation
 import com.klyx.runtime.workspace.Workspace

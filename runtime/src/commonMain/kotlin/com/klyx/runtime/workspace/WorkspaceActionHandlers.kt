@@ -3,6 +3,7 @@ package com.klyx.runtime.workspace
 import com.klyx.core.Disposable
 import com.klyx.core.action.Action
 import com.klyx.core.action.ActionRegistrar
+import com.klyx.core.action.resultAction
 import com.klyx.core.action.action
 import com.klyx.runtime.action.ActivateDocument
 import com.klyx.runtime.action.ActivateEditorGroup
@@ -65,7 +66,9 @@ class WorkspaceActionHandlers(
             workspaceAction<CloseActiveDocument> { workspace.closeActiveDocument(currentTabScope()) },
             workspaceAction<ActivateNextDocument> { workspace.activateAdjacentDocument(1, currentTabScope()) },
             workspaceAction<ActivatePreviousDocument> { workspace.activateAdjacentDocument(-1, currentTabScope()) },
-            workspaceAction<OpenProject> { workspace.openProject(it.root) },
+            resultAction<OpenProject, ProjectId> { request ->
+                withContext(Dispatchers.Main.immediate) { workspace.openProject(request.root).id }
+            },
             workspaceAction<ActivateProject> { workspace.activateProject(it.projectId) },
             workspaceAction<CloseProject> { workspace.closeProject(it.projectId) },
             workspaceAction<AddProject> { workspace.addProject(it.projectId) },

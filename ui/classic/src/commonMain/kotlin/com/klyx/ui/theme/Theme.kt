@@ -20,13 +20,7 @@ import com.composeunstyled.theme.Theme
 import com.composeunstyled.theme.ThemeProperty
 import com.composeunstyled.theme.ThemeToken
 import com.composeunstyled.theme.buildThemeV2
-import com.klyx.app.resources.Resources
-import com.klyx.app.resources.fira_code_regular
-import com.klyx.app.resources.geist_mono_regular
-import com.klyx.app.resources.hack_regular
-import com.klyx.app.resources.jetbrains_mono_regular
-import org.jetbrains.compose.resources.Font
-import org.jetbrains.compose.resources.FontResource
+import com.klyx.core.resources.FontOption
 
 val ColorScheme.Companion.Mocha: ColorScheme get() = ColorScheme("mocha")
 
@@ -172,28 +166,4 @@ val LocalCornerShape: Shape
     get() = kxShape()
 
 @Composable
-fun currentFontFamily(option: FontOption = LocalKxFont.current): FontFamily = FontFamily(
-    Font(option.resource, FontWeight.Normal),
-    Font(option.resource, FontWeight.Medium),
-    Font(option.resource, FontWeight.SemiBold),
-)
-
-enum class FontOption(
-    val id: String,
-    val label: String,
-    val resource: FontResource
-) {
-    JetBrainsMono("jetbrains_mono", "JetBrains Mono", Resources.font.jetbrains_mono_regular),
-    FiraCode("fira_code", "Fira Code", Resources.font.fira_code_regular),
-    Hack("hack", "Hack", Resources.font.hack_regular),
-    GeistMono("geist_mono", "Geist Mono", Resources.font.geist_mono_regular);
-
-    companion object {
-        val Default = JetBrainsMono
-
-        fun fromId(id: String?): FontOption {
-            if (id.isNullOrBlank()) return Default
-            return entries.firstOrNull { it.id == id } ?: Default
-        }
-    }
-}
+fun currentFontFamily(option: FontOption = LocalKxFont.current): FontFamily = option.family()

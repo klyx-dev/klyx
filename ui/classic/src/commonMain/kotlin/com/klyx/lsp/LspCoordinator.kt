@@ -1,7 +1,7 @@
 package com.klyx.lsp
 
-import com.klyx.document.DocumentPersistence
-import com.klyx.editor.EditorStore
+import com.klyx.runtime.document.DocumentPersistence
+import com.klyx.runtime.editor.EditorStore
 import com.klyx.runtime.settings.SettingsStore
 import com.klyx.runtime.workspace.Document
 import com.klyx.runtime.workspace.DocumentId

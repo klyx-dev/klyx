@@ -29,6 +29,9 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -36,7 +39,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -225,6 +230,7 @@ internal fun MobileEditorInput(
         dispatch(command)
     }
 
+    @IgnorableReturnValue
     fun runArmedKey(name: String, shift: Boolean = false): Boolean {
         val mods = input.modifiers
         if (mods.isEmpty()) return false
@@ -335,15 +341,15 @@ internal fun MobileEditorInput(
                                 it.substringBeforeLast('+', "") == prefix
                             }
                             val focus = remember { FocusRequester() }
+                            val state = rememberTextFieldState()
+                            val onArmedKey: (Char) -> Unit by rememberUpdatedState { ch: Char ->
+                                val key = if (ch == ' ') "Space" else ch.lowercase()
+                                runArmedKey(key, ch.isUpperCase())
+                            }
 
                             BasicTextField(
-                                value = "",
-                                onValueChange = { text ->
-                                    text.singleOrNull()?.let { ch ->
-                                        val _ = runArmedKey(if (ch == ' ') "Space" else ch.lowercase(), ch.isUpperCase())
-                                    }
-                                },
-                                singleLine = true,
+                                state = state,
+                                lineLimits = TextFieldLineLimits.SingleLine,
                                 keyboardOptions = KeyboardOptions(
                                     keyboardType = KeyboardType.Ascii,
                                     autoCorrectEnabled = false
@@ -353,13 +359,25 @@ internal fun MobileEditorInput(
                                     .focusRequester(focus)
                                     .onPreviewKeyEvent(::handleKey)
                                     .semantics { contentDescription = "Shortcut key" },
-                                decorationBox = { inner ->
-                                    Box { Text("Key", color = Theme[colors][textMuted]); inner() }
-                                },
+                                decorator = { inner ->
+                                    Box {
+                                        if (state.text.isEmpty()) {
+                                            Text("Key", color = Theme[colors][textMuted])
+                                        }
+                                        inner()
+                                    }
+                                }
                             )
 
-                            LaunchedEffect(Unit) {
+                            LaunchedEffect(state) {
                                 focus.requestFocus()
+
+                                snapshotFlow { state.text.toString() }.collect { text ->
+                                    if (text.isEmpty()) return@collect
+
+                                    state.clearText()
+                                    text.singleOrNull()?.let { onArmedKey(it) }
+                                }
                             }
 
                             for ((key, value) in commands) {

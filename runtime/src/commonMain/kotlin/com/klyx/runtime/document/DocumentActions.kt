@@ -1,4 +1,4 @@
-package com.klyx.document
+package com.klyx.runtime.document
 
 import com.klyx.core.Disposable
 import com.klyx.core.action.ActionRegistrar

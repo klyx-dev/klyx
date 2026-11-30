@@ -5,10 +5,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import com.klyx.core.resources.FontOption
 import com.klyx.navigation.LocalNavigator
 import com.klyx.navigation.rememberNavigator
 import com.klyx.platform.ProvideWindowAdaptiveInfo
-import com.klyx.ui.theme.FontOption
 import com.klyx.ui.theme.KxDarkColors
 import com.klyx.ui.theme.LocalKxColors
 import com.klyx.ui.theme.LocalKxFont

@@ -3,7 +3,7 @@ package com.klyx
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import com.klyx.di.initApp
-import com.klyx.document.DocumentPersistence
+import com.klyx.runtime.document.DocumentPersistence
 import io.github.vinceglb.filekit.FileKit
 import java.awt.Desktop
 import java.io.File

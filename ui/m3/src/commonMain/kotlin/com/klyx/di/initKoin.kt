@@ -1,14 +1,13 @@
 package com.klyx.di
 
-import com.klyx.core.CoreModule
-import com.klyx.runtime.RuntimeModule
+import com.klyx.AppModule
 import org.koin.core.KoinApplication
 import org.koin.dsl.KoinAppDeclaration
 import org.koin.dsl.includes
 import org.koin.plugin.module.dsl.startKoin
 import org.koin.core.annotation.KoinApplication as AKoinApplication
 
-@AKoinApplication(modules = [CoreModule::class, RuntimeModule::class])
+@AKoinApplication(modules = [AppModule::class])
 class KoinApp
 
 @IgnorableReturnValue

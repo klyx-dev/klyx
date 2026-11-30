@@ -1,4 +1,4 @@
-package com.klyx.document
+package com.klyx.runtime.document
 
 import io.github.vinceglb.filekit.PlatformFile
 import io.kotest.core.spec.style.FunSpec

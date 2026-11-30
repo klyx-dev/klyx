@@ -27,9 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.composeunstyled.Text
+import com.klyx.core.resources.FontOption
 import com.klyx.ui.components.KxButton
 import com.klyx.ui.components.KxButtonVariant
-import com.klyx.ui.theme.FontOption
 import com.klyx.ui.theme.KxColors
 import com.klyx.ui.theme.KxTypography
 import com.klyx.ui.theme.kxShape

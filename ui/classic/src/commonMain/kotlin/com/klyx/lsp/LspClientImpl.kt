@@ -1,12 +1,12 @@
 package com.klyx.lsp
 
-import com.klyx.editor.EditorStore
 import com.klyx.lsp.server.LanguageClient
 import com.klyx.lsp.types.LSPAny
 import com.klyx.lsp.types.LSPArray
 import com.klyx.lsp.types.LSPObject
 import com.klyx.lsp.types.OneOf
 import com.klyx.lsp.types.fold
+import com.klyx.runtime.editor.EditorStore
 import com.klyx.runtime.workspace.DocumentId
 import com.klyx.runtime.workspace.Workspace
 import io.github.lumkit.sweeteditor.EditorDiagnosticSeverity

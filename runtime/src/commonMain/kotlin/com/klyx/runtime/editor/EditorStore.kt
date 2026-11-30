@@ -1,4 +1,4 @@
-package com.klyx.editor
+package com.klyx.runtime.editor
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,12 +35,12 @@ import org.koin.core.annotation.Single
 
 data class EditorCursor(val line: Int, val column: Int)
 
-internal data class DocumentJump(val documentId: DocumentId, val line: Int, val column: Int)
+data class DocumentJump(val documentId: DocumentId, val line: Int, val column: Int)
 
 @Single
 class EditorStore : ActionRegistrar {
 
-    internal var pendingJump by mutableStateOf<DocumentJump?>(null)
+    var pendingJump by mutableStateOf<DocumentJump?>(null)
 
     private val live = mutableMapOf<DocumentId, MutableSet<SweetEditorController>>()
     private val registrations = mutableMapOf<SweetEditorController, Int>()

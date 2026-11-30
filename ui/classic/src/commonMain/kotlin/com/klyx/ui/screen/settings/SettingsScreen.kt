@@ -30,7 +30,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,7 +51,7 @@ import com.composeunstyled.theme.Theme
 import com.klyx.BuildInfo
 import com.klyx.core.App
 import com.klyx.core.action.action
-import com.klyx.document.DocumentPersistence
+import com.klyx.runtime.document.DocumentPersistence
 import com.klyx.navigation.LocalNavigator
 import com.klyx.platform.OperatingSystem
 import com.klyx.platform.currentOperatingSystem
@@ -629,10 +631,20 @@ private fun CornerRadiusRow(
                 }
             }
 
+            val sliderState = remember {
+                SliderState(
+                    value = radius.toFloat(),
+                    trackRange = 2f..24f
+                )
+            }
+
+            LaunchedEffect(radius) {
+                sliderState.value = radius.toFloat()
+            }
+
             Slider(
-                value = radius.toFloat(),
+                state = sliderState,
                 onValueChange = { onRadiusChange(it.roundToInt()) },
-                valueRange = 2f..24f,
                 modifier = Modifier.fillMaxWidth(),
                 colors = SliderDefaults.colors(
                     thumbColor = Theme[colors][accent],
