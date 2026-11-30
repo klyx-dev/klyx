@@ -3,23 +3,46 @@ package com.klyx.ui.workspace
 import android.content.Intent
 import android.database.Cursor
 import android.database.MatrixCursor
+import android.net.Uri
 import android.os.CancellationSignal
+import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.DocumentsProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import com.klyx.core.utils.actualUri
+import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.path
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 private const val rootId = "root/1"
 private const val authority = "com.klyx.ui.m3.test.documents"
 
 class DocumentTreeSourceTest {
+    @Test
+    fun resolvesSharedStorageTreeAndDocumentUrisToTheirOwnPaths() {
+        val externalStorage = "com.android.externalstorage.documents"
+        val tree = DocumentsContract.buildTreeDocumentUri(externalStorage, "primary:Projects/My project")
+        val childId = "primary:Projects/My project/src/file #1.py"
+        val child = DocumentsContract.buildDocumentUriUsingTree(tree, childId)
+        val standalone = DocumentsContract.buildDocumentUri(externalStorage, childId)
+        val opaqueTree = DocumentsContract.buildTreeDocumentUri(authority, rootId)
+        val sharedStorage = Environment.getExternalStorageDirectory()
+
+        fun fileUri(path: String) = Uri.fromFile(File(sharedStorage, path)).toString()
+
+        assertEquals(fileUri("Projects/My project"), PlatformFile(tree).actualUri())
+        assertEquals(fileUri("Projects/My project/src/file #1.py"), PlatformFile(child).actualUri())
+        assertEquals(PlatformFile(child).actualUri(), PlatformFile(standalone).actualUri())
+        assertEquals(opaqueTree.toString(), PlatformFile(opaqueTree).actualUri())
+    }
+
     @Test
     fun usesProviderIdsForNestedOperations() = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

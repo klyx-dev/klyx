@@ -7,14 +7,6 @@ import io.github.lumkit.sweeteditor.TextRange
 
 internal enum class CursorDirection { Left, Right, Up, Down }
 
-internal fun TextRange.inDocumentOrder(): TextRange {
-    return if (start.line > end.line || (start.line == end.line && start.column > end.column)) {
-        TextRange(end, start)
-    } else {
-        this
-    }
-}
-
 internal fun SweetEditorController.moveCursor(direction: CursorDirection, byWord: Boolean = false) {
     val cursor = getCursorPosition() ?: return
     val selection = getSelection()?.inDocumentOrder()

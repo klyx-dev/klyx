@@ -14,14 +14,18 @@ import io.github.lumkit.sweeteditor.highlight.SweetLineHighlightConfig
 internal expect val supportsEditorHighlighting: Boolean
 
 @Composable
-internal fun DocumentHighlighting(controller: SweetEditorController, fileName: String, dark: Boolean) {
+internal fun DocumentHighlighting(
+    controller: SweetEditorController,
+    descriptor: HighlightDocumentDescriptor,
+    dark: Boolean,
+) {
     if (!supportsEditorHighlighting) return
 
     val palette = remember(dark) { if (dark) HighlightTheme.dark() else HighlightTheme.light() }
-    val highlighter = remember(controller, fileName) {
+    val highlighter = remember(controller, descriptor) {
         SweetLineHighlight(
             SweetLineHighlightConfig(
-                document = HighlightDocumentDescriptor(fileName = fileName),
+                document = descriptor,
                 features = HighlightFeatureFlags(indentGuides = false),
                 theme = palette,
             )

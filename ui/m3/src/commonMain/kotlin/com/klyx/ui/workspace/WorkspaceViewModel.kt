@@ -8,6 +8,12 @@ import com.dokar.sonner.ToasterState
 import com.klyx.core.Disposable
 import com.klyx.core.action.executeAction
 import com.klyx.core.resources.FontOption
+import com.klyx.lsp.EditorLsp
+import com.klyx.lsp.FormatDocument
+import com.klyx.lsp.RestartLanguageServer
+import com.klyx.lsp.bindEditor
+import com.klyx.lsp.requestHover
+import com.klyx.lsp.unbindEditor
 import com.klyx.runtime.action.ActivateDocument
 import com.klyx.runtime.action.CloseDocument
 import com.klyx.runtime.action.OpenDocument
@@ -67,6 +73,7 @@ class WorkspaceViewModel(
     private val persistence: DocumentPersistence,
     private val toaster: ToasterState,
     private val sessions: WorkspaceSessionManager,
+    private val lsp: EditorLsp,
     settingsStore: SettingsStore,
 ) : ViewModel() {
 
@@ -110,6 +117,12 @@ class WorkspaceViewModel(
 
     val editorError: StateFlow<String?> = persistence.error
 
+    init {
+        viewModelScope.launch {
+            lsp.lspErrors.collect { toaster.show(it, type = ToastType.Error) }
+        }
+    }
+
     fun dismissError() {
         persistence.error.value = null
     }
@@ -138,6 +151,20 @@ class WorkspaceViewModel(
     fun saveActive() = runWorkspaceAction { executeAction(SaveActiveDocument) }
 
     fun saveAll() = runWorkspaceAction { executeAction(SaveAllDocuments) }
+
+    fun formatDocument() = runWorkspaceAction { executeAction(FormatDocument) }
+
+    fun restartLanguageServer() = runWorkspaceAction { executeAction(RestartLanguageServer) }
+
+    fun showHoverDocumentation() = runWorkspaceAction {
+        val document = editors.activeDocumentId.value?.let(workspace::document) ?: return@runWorkspaceAction
+        val cursor = editors.activeCursor.value ?: return@runWorkspaceAction
+        lsp.dismissCompletionPopup()
+        lsp.dismissHover()
+        if (lsp.requestHover(document, cursor.line, cursor.column) == null) {
+            toaster.show("No documentation at the cursor.")
+        }
+    }
 
     fun openFile(file: PlatformFile, preview: Boolean = true) = runWorkspaceAction {
         executeAction(OpenDocument(file, preview = preview))
@@ -180,7 +207,9 @@ class WorkspaceViewModel(
     internal fun bind(document: Document, controller: SweetEditorController): Disposable {
         editors.register(document.id, controller)
         persistence.bindEditor(document, controller)
+        lsp.bindEditor(document, controller)
         return Disposable {
+            lsp.unbindEditor(document)
             persistence.unbindEditor(controller)
             editors.unregister(document.id, controller)
         }

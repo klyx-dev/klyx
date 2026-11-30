@@ -122,7 +122,8 @@ import com.klyx.ui.editor.CustomCompletionPopup
 import com.klyx.ui.editor.DiagnosticBanner
 import com.klyx.ui.editor.GroupStrip
 import com.klyx.ui.editor.HoverCard
-import com.klyx.ui.editor.LspCompletionItemUi
+import com.klyx.lsp.LspCompletionItemUi
+import com.klyx.ui.editor.CompletionItemRow
 import com.klyx.ui.editor.LspStatusDialog
 import com.klyx.ui.editor.MobileEditorInput
 import com.klyx.ui.editor.ProblemsDialog
@@ -900,6 +901,9 @@ private fun EditorDocument(
     DisposableEffect(controller, document.id) {
         editors.register(document.id, controller)
         persistence.bindEditor(document, controller)
+        controller.setCompletionItemRenderer { item, selected, theme ->
+            CompletionItemRow(item, selected, theme)
+        }
         lsp.bindEditor(document, controller)
         onDispose {
             persistence.unbindEditor(controller)

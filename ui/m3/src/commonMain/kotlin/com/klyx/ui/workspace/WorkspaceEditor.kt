@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontFamily
 import com.klyx.core.Disposable
 import com.klyx.core.resources.FontOption
 import com.klyx.editor.EditorStack
+import com.klyx.lsp.LspDocumentUtils
 import com.klyx.runtime.workspace.Document
 import com.klyx.runtime.workspace.DocumentId
 import com.klyx.ui.Menu
@@ -116,6 +117,7 @@ internal fun DocumentEditor(
     bind: (Document, SweetEditorController) -> Disposable,
     activate: (Document, SweetEditorController) -> Disposable,
     fontFamily: FontFamily = FontOption.Default.family(),
+    editorPopups: @Composable (SweetEditorController) -> Unit = {},
 ) {
     val controller = remember(document.id) { SweetEditorController() }
     val focus = remember { FocusRequester() }
@@ -139,7 +141,8 @@ internal fun DocumentEditor(
     }
 
     if (loaded) {
-        DocumentHighlighting(controller, document.name, dark = colors.surface.luminance() < 0.5f)
+        val descriptor = remember(document) { LspDocumentUtils.highlightDescriptor(document) }
+        DocumentHighlighting(controller, descriptor, dark = colors.surface.luminance() < 0.5f)
         DisposableEffect(controller) {
             val binding = bind(document, controller)
             onDispose(binding::dispose)
@@ -153,10 +156,15 @@ internal fun DocumentEditor(
         }
     }
 
-    SweetEditor(
-        controller = controller,
-        modifier = Modifier.fillMaxSize().focusRequester(focus),
-        settings = EditorSettings(readOnly = !selected || !loaded || readOnly),
-        theme = theme,
-    )
+    Box(Modifier.fillMaxSize()) {
+        SweetEditor(
+            controller = controller,
+            modifier = Modifier.fillMaxSize().focusRequester(focus),
+            settings = EditorSettings(readOnly = !selected || !loaded || readOnly),
+            theme = theme,
+        )
+        if (selected && loaded) {
+            editorPopups(controller)
+        }
+    }
 }

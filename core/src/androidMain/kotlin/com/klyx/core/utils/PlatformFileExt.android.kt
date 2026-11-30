@@ -34,7 +34,7 @@ actual fun PlatformFile.actualUri(): String {
 
                 Uri.fromFile(File(docId)).toString()
             } else {
-                file.uri.toString()
+                file.uri.sharedStorageFile()?.let(Uri::fromFile)?.toString() ?: file.uri.toString()
             }
         }
     }
@@ -61,44 +61,17 @@ private fun Uri.tryGetFile(): File? {
         }
     }
 
-    if (DocumentsContract.isTreeUri(this)) return tryGetTreeFile()
+    if (authority == externalStorageAuthority) {
+        val file = sharedStorageFile() ?: return null
+        return if (pathSegments.size == 2 && DocumentsContract.isTreeUri(this)) {
+            file.takeIf { it.isDirectory }
+        } else file
+    }
+    if (DocumentsContract.isTreeUri(this)) return null
 
     val context: Context = App.global.get()
     if (DocumentsContract.isDocumentUri(context, this)) {
         when (authority) {
-            "com.android.externalstorage.documents" -> {
-                val docId = DocumentsContract.getDocumentId(this)
-                val split = docId.split(":")
-                val type = split[0]
-                if (type.equals("primary", ignoreCase = true)) {
-                    return File(Environment.getExternalStorageDirectory().absolutePath + "/" + split[1])
-                } else {
-                    val storageManager = context.getSystemService(Context.STORAGE_SERVICE) as StorageManager
-                    try {
-                        for (volume in storageManager.storageVolumes) {
-                            val mounted =
-                                volume.state == Environment.MEDIA_MOUNTED || volume.state == Environment.MEDIA_MOUNTED_READ_ONLY
-                            //if the media is not mounted, we need not get the volume details
-                            if (!mounted) continue
-                            //Primary storage is already handled.
-                            if (volume.isPrimary && volume.isEmulated) continue
-
-                            if (volume.uuid == type) {
-                                return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                                    File(volume.directory!!.absolutePath + "/" + split[1])
-                                } else {
-                                    val getPath = StorageVolume::class.java.getMethod("getPath")
-                                    val path = getPath(volume) as String
-                                    File(path + "/" + split[1])
-                                }
-                            }
-                        }
-                    } catch (e: Exception) {
-                        Log.e("PlatformFileExt", "Error getting file from storage volume", e)
-                    }
-                }
-            }
-
             "com.android.providers.downloads.documents" -> {
                 var id = DocumentsContract.getDocumentId(this)
                 if (id.isNullOrEmpty()) return null
@@ -157,29 +130,45 @@ private fun Uri.tryGetFile(): File? {
     return null
 }
 
-private fun Uri.tryGetTreeFile(): File? {
-    if (!DocumentsContract.isTreeUri(this)) return null
+private const val externalStorageAuthority = "com.android.externalstorage.documents"
 
-    if (authority != "com.android.externalstorage.documents") {
-        return null
+private fun Uri.sharedStorageFile(): File? {
+    if (scheme != "content" || authority != externalStorageAuthority) return null
+    val segments = pathSegments
+    val documentId = when {
+        segments.size == 2 && segments[0] == "tree" -> DocumentsContract.getTreeDocumentId(this)
+        segments.size == 2 && segments[0] == "document" -> DocumentsContract.getDocumentId(this)
+        segments.size == 4 && segments[0] == "tree" && segments[2] == "document" ->
+            DocumentsContract.getDocumentId(this)
+        else -> return null
     }
 
-    val treeId = DocumentsContract.getTreeDocumentId(this)
-    val split = treeId.split(":", limit = 2)
-
-    if (split.size != 2) return null
-
-    val storageType = split[0]
-    val relativePath = split[1]
-
-    if (!storageType.equals("primary", ignoreCase = true)) {
-        return null
+    val separator = documentId.indexOf(':')
+    if (separator <= 0) return null
+    val volumeId = documentId.substring(0, separator)
+    val relative = documentId.substring(separator + 1)
+    if (relative.startsWith('/') || relative.split('/').any { it == "." || it == ".." }) return null
+    val root = if (volumeId.equals("primary", ignoreCase = true)) {
+        Environment.getExternalStorageDirectory()
+    } else {
+        val storage = App.global.get<Context>().getSystemService(StorageManager::class.java)
+        val volume = storage?.storageVolumes?.firstOrNull {
+            it.uuid.equals(volumeId, ignoreCase = true) &&
+                (it.state == Environment.MEDIA_MOUNTED || it.state == Environment.MEDIA_MOUNTED_READ_ONLY)
+        } ?: return null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            volume.directory ?: return null
+        } else {
+            try {
+                val path = StorageVolume::class.java.getMethod("getPath").invoke(volume) as? String ?: return null
+                File(path)
+            } catch (error: ReflectiveOperationException) {
+                Log.w("PlatformFileExt", "Could not resolve storage volume $volumeId", error)
+                return null
+            }
+        }
     }
-
-    return File(
-        Environment.getExternalStorageDirectory(),
-        relativePath
-    ).takeIf { it.isDirectory }
+    return File(root, relative)
 }
 
 context(context: Context)

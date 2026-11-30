@@ -30,22 +30,18 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.composeunstyled.Text
 import com.composeunstyled.theme.Theme
 import com.klyx.ui.theme.kxShape
 import com.klyx.ui.theme.kxSmallShape
-import com.klyx.lsp.CompletionItem
+import com.klyx.editor.CompletionPopupPositionProvider
+import com.klyx.lsp.CompletionUiState
+import com.klyx.lsp.LspCompletionItemUi
 import com.klyx.lsp.CompletionItemKind
-import com.klyx.runtime.workspace.DocumentId
 import com.klyx.ui.theme.accent
 import com.klyx.ui.theme.bodySmall
 import com.klyx.ui.theme.border
@@ -59,39 +55,11 @@ import com.klyx.ui.theme.surface
 import com.klyx.ui.theme.textMuted
 import com.klyx.ui.theme.textPrimary
 import com.klyx.ui.theme.typography
-import io.github.lumkit.sweeteditor.EditorCursorRect
 import io.github.lumkit.sweeteditor.EditorTheme
-import kotlin.math.roundToInt
 import io.github.lumkit.sweeteditor.CompletionItem as SweetCompletionItem
 import io.github.lumkit.sweeteditor.CompletionItemKind as SweetCompletionItemKind
 
 private fun Int.toComposeColor(): Color = Color(this)
-
-data class LspCompletionItemUi(
-    val label: String,
-    val detail: String? = null,
-    val labelDetail: String? = null,
-    val labelDescription: String? = null,
-    val documentation: String? = null,
-    val kind: CompletionItemKind? = null,
-    val isDeprecated: Boolean = false,
-    val isSnippet: Boolean = false,
-    val rawItem: CompletionItem,
-    val sweetItem: SweetCompletionItem,
-    val line: Int = 0,
-    val prefixStart: Int? = null,
-    val prefixEnd: Int? = null,
-) {
-    val hasDocs: Boolean
-        get() = !documentation.isNullOrBlank() || rawItem.documentation != null
-}
-
-data class CompletionUiState(
-    val documentId: DocumentId,
-    val items: List<LspCompletionItemUi>,
-    val selectedIndex: Int = 0,
-    val anchor: EditorCursorRect?,
-)
 
 data class KindBadge(
     val text: String,
@@ -140,34 +108,6 @@ fun sweetKindBadge(kind: SweetCompletionItemKind?): KindBadge = when (kind) {
     SweetCompletionItemKind.PROPERTY -> KindBadge("prop", Color(0xFF4EC9B0))
     SweetCompletionItemKind.SNIPPET -> KindBadge("snip", Color(0xFFE06C75))
     else -> KindBadge("txt", Color(0xFF9DA5B4))
-}
-
-
-fun scoreCompletion(item: CompletionItem, prefix: String): Int {
-    if (prefix.isEmpty()) return 0
-    val label = item.label
-    val filterText = item.filterText ?: label
-
-    if (label.equals(prefix, ignoreCase = false)) return 0
-    if (label.equals(prefix, ignoreCase = true)) return 1
-
-    if (label.startsWith(prefix, ignoreCase = false)) return 2
-    if (label.startsWith(prefix, ignoreCase = true)) return 3
-    if (filterText.startsWith(prefix, ignoreCase = false)) return 4
-    if (filterText.startsWith(prefix, ignoreCase = true)) return 5
-
-    val boundaryIndex = label.indexOf(prefix, ignoreCase = true)
-    if (boundaryIndex > 0) {
-        val prevChar = label[boundaryIndex - 1]
-        if (prevChar == '_' || prevChar == '$' || prevChar == ':') return 6
-        if (label[boundaryIndex].isUpperCase() && prevChar.isLowerCase()) return 6
-    }
-
-    if (label.contains(prefix, ignoreCase = false)) return 7
-    if (label.contains(prefix, ignoreCase = true)) return 8
-    if (filterText.contains(prefix, ignoreCase = true)) return 9
-
-    return 10
 }
 
 
@@ -221,43 +161,6 @@ fun CompletionItemRow(
     }
 }
 
-
-class CompletionPopupPositionProvider(
-    private val anchor: EditorCursorRect,
-    private val marginPx: Int,
-) : PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: LayoutDirection,
-        popupContentSize: IntSize,
-    ): IntOffset {
-        val cursorWindowX = anchorBounds.left + anchor.x.roundToInt()
-        val cursorWindowY = anchorBounds.top + anchor.y.roundToInt()
-        val cursorHeight = anchor.height.roundToInt().coerceAtLeast(1)
-
-        val maxX = (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx)
-        val x = cursorWindowX.coerceIn(marginPx, maxX)
-
-        val belowY = cursorWindowY + cursorHeight + 4
-        val maxY = (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx)
-        val minY = marginPx
-
-        val y = if (belowY <= maxY) {
-            belowY
-        } else {
-            val spaceAbove = cursorWindowY - minY
-            val spaceBelow = windowSize.height - (cursorWindowY + cursorHeight) - marginPx
-            if (popupContentSize.height in (spaceBelow + 1)..spaceAbove) {
-                (cursorWindowY - popupContentSize.height - 4).coerceAtLeast(minY)
-            } else {
-                maxY
-            }
-        }
-
-        return IntOffset(x, y)
-    }
-}
 
 @Composable
 fun CustomCompletionPopup(

@@ -48,6 +48,7 @@ import com.klyx.lsp.DiagnosticSeverity
 import com.klyx.lsp.HoverState
 import com.klyx.lsp.LspProgressItem
 import com.klyx.lsp.LspSessionState
+import com.klyx.lsp.messageText
 import com.klyx.lsp.types.fold
 import com.klyx.ui.theme.accent
 import com.klyx.ui.theme.accentSecondary
@@ -68,9 +69,6 @@ import com.klyx.ui.theme.textPrimary
 import com.klyx.ui.theme.textSecondary
 import com.klyx.ui.theme.typography
 import com.klyx.ui.theme.warning
-
-fun Diagnostic.messageText(): String =
-    message.fold(left = { it }, right = { it.value })
 
 @Composable
 fun diagnosticColor(severity: DiagnosticSeverity?): Color = when (severity) {
@@ -699,10 +697,11 @@ fun LspStatusDialog(
                                 )
                             }
                         }
-                        if (!item.message.isNullOrBlank()) {
+                        val message = item.message
+                        if (!message.isNullOrBlank()) {
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = item.message,
+                                text = message,
                                 style = Theme[typography][labelSmall],
                                 color = Theme[colors][textMuted],
                             )
