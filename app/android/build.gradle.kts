@@ -31,8 +31,8 @@ android {
     namespace = "com.klyx"
 
     compileSdk {
-        version = release(37) {
-            minorApiLevel = 1
+        version = release(libs.versions.android.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
         }
     }
 
