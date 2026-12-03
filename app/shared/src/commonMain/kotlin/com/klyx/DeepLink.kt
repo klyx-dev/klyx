@@ -2,7 +2,7 @@ package com.klyx
 
 import com.klyx.core.App
 import com.klyx.core.Log
-import com.klyx.core.action.Action
+import com.klyx.core.action.ResultAction
 import com.klyx.runtime.action.OpenDocument
 import com.klyx.runtime.action.OpenProject
 import com.klyx.runtime.workspace.DocumentLocation
@@ -29,7 +29,7 @@ fun handleDeepLink(url: String, createFile: (String) -> Boolean) {
     }
 }
 
-internal fun resolveDeepLink(url: String, createFile: (String) -> Boolean): Action? {
+internal fun resolveDeepLink(url: String, createFile: (String) -> Boolean): ResultAction<*>? {
     val create = when (url.substringBefore('?')) {
         "klyx://open" -> false
         "klyx://new" -> true

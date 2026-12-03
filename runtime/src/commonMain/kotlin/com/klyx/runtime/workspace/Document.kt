@@ -1,5 +1,8 @@
 package com.klyx.runtime.workspace
 
+import androidx.compose.runtime.Immutable
+
+@Immutable
 data class Document(
     val id: DocumentId,
     val name: String,

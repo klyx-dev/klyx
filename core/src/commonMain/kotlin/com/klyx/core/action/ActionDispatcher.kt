@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.PolymorphicSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.modules.PolymorphicModuleBuilder
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.serializer
@@ -37,20 +38,23 @@ class ActionDispatcher(parentScope: CoroutineScope) : ActionContext {
 
     override val dispatcher get() = this
 
-    private class Entry<A : Action>(
+    private class Entry<A : ResultAction<R>, R>(
         val type: KClass<A>,
         val serializer: KSerializer<A>,
-        val handler: ActionHandler<A>
-    )
+        val handler: ResultActionHandler<A, R>
+    ) {
+        fun registerSerializer(builder: PolymorphicModuleBuilder<ResultAction<*>>) {
+            builder.subclass(type, serializer)
+        }
+    }
 
-    private class State(val entries: Map<KClass<*>, Entry<*>>) {
+    private class State(val entries: Map<KClass<*>, Entry<*, *>>) {
         val json: Json by lazy {
             Json {
                 serializersModule = SerializersModule {
-                    polymorphic(Action::class) {
+                    polymorphic(ResultAction::class) {
                         for (entry in entries.values) {
-                            @Suppress("UNCHECKED_CAST")
-                            subclass(entry.type as KClass<Action>, entry.serializer as KSerializer<Action>)
+                            entry.registerSerializer(this)
                         }
                     }
                 }
@@ -62,10 +66,10 @@ class ActionDispatcher(parentScope: CoroutineScope) : ActionContext {
 
     fun isRegistered(type: KClass<*>) = type in state.load().entries
 
-    fun <A : Action> register(
+    fun <A : ResultAction<R>, R> register(
         type: KClass<A>,
         serializer: KSerializer<A>,
-        handler: ActionHandler<A>,
+        handler: ResultActionHandler<A, R>,
     ): Registration {
         val entry = Entry(type, serializer, handler)
         state.update { s ->
@@ -77,12 +81,14 @@ class ActionDispatcher(parentScope: CoroutineScope) : ActionContext {
         }
     }
 
-    suspend fun execute(action: Action) {
+    @IgnorableReturnValue
+    suspend fun <R> execute(action: ResultAction<R>): R {
+        // Registration ties each concrete action class to its handler and result type.
         @Suppress("UNCHECKED_CAST")
-        val entry = state.load().entries[action::class] as Entry<Action>?
+        val entry = state.load().entries[action::class] as Entry<ResultAction<R>, R>?
             ?: throw ActionNotRegisteredException(action::class)
 
-        try {
+        return try {
             with(entry.handler) { handle(action) }
         } catch (e: CancellationException) {
             throw e
@@ -92,42 +98,60 @@ class ActionDispatcher(parentScope: CoroutineScope) : ActionContext {
     }
 
     @IgnorableReturnValue
-    fun dispatch(action: Action): Job = scope.launch { execute(action) }
+    fun dispatch(action: ResultAction<*>): Job = scope.launch { execute(action) }
 
-    fun dispatchAsync(action: Action): Deferred<Unit> = scope.async { execute(action) }
+    fun <R> dispatchAsync(action: ResultAction<R>): Deferred<R> = scope.async { execute(action) }
 
-    fun encode(action: Action): String = state.load().json.encodeToString(PolymorphicSerializer(Action::class), action)
-    fun decode(raw: String): Action = state.load().json.decodeFromString(PolymorphicSerializer(Action::class), raw)
+    fun encode(action: ResultAction<*>): String =
+        state.load().json.encodeToString(PolymorphicSerializer(ResultAction::class), action)
 
+    fun decode(raw: String): ResultAction<*> =
+        state.load().json.decodeFromString(PolymorphicSerializer(ResultAction::class), raw)
+
+    @IgnorableReturnValue
     fun dispatch(raw: String): Job = dispatch(decode(raw))
 }
 
 @PublishedApi
-internal inline fun <reified A : Action> defaultAction(): A = Json.decodeFromString(serializer<A>(), "{}")
+internal inline fun <reified A : ResultAction<*>> defaultAction(): A = Json.decodeFromString(serializer<A>(), "{}")
 
 @IgnorableReturnValue
 inline fun <reified A : Action> ActionDispatcher.register(handler: ActionHandler<A>) =
     register(A::class, serializer<A>(), handler)
 
-inline fun <reified A : Action> ActionDispatcher.dispatch(): Job = dispatch(defaultAction<A>())
+inline fun <reified A : ResultAction<*>> ActionDispatcher.dispatch(): Job = dispatch(defaultAction<A>())
 
 suspend inline fun <reified A : Action> ActionDispatcher.execute() = execute(defaultAction<A>())
 
-inline fun <reified A : Action> action(): () -> Unit {
-    val action = defaultAction<A>()
-    return { App.global.actions.dispatch(action) }
-}
+/** Runs the action in the caller's coroutine and returns the handler's result. */
+@IgnorableReturnValue
+suspend fun <R> executeAction(action: ResultAction<R>): R = App.global.actions.execute(action)
 
-fun action(action: Action): () -> Unit = { App.global.actions.dispatch(action) }
+/** Starts the action in the dispatcher scope. Await the returned deferred for its result. */
+fun <R> dispatchActionAsync(action: ResultAction<R>): Deferred<R> = App.global.actions.dispatchAsync(action)
 
-fun <T> actionWith(transform: (T) -> Action): (T) -> Unit =
-    { value -> App.global.actions.dispatch(transform(value)) }
+/** Starts the action in the dispatcher scope and returns a job for cancellation or joining. */
+@IgnorableReturnValue
+fun dispatchAction(action: ResultAction<*>): Job = App.global.actions.dispatch(action)
+
+inline fun <reified A : ResultAction<*>> action(): () -> Unit = action(defaultAction<A>())
+
+fun action(action: ResultAction<*>): () -> Unit = { dispatchAction(action) }
+
+@IgnorableReturnValue
+fun callAction(action: ResultAction<*>): Job = dispatchAction(action)
+
+fun <T> actionWith(transform: (T) -> ResultAction<*>): (T) -> Unit =
+    { value -> dispatchAction(transform(value)) }
 
 @OptIn(ExperimentalTypeInference::class)
 @IgnorableReturnValue
 @OverloadResolutionByLambdaReturnType
 inline fun <reified A : Action> action(handler: ActionHandler<A>): Registration =
     App.global.actions.register(handler)
+
+inline fun <reified A : ResultAction<R>, R> resultAction(handler: ResultActionHandler<A, R>): Registration =
+    App.global.actions.register(A::class, serializer<A>(), handler)
 
 @Composable
 inline fun <reified A : Action> OnAction(noinline handler: suspend ActionContext.(A) -> Unit) {
@@ -138,6 +162,10 @@ inline fun <reified A : Action> OnAction(noinline handler: suspend ActionContext
     }
 }
 
-fun Action.dispatch() = App.global.actions.dispatch(this)
+@IgnorableReturnValue
+fun ResultAction<*>.dispatch(): Job = dispatchAction(this)
 
-suspend fun Action.execute() = App.global.actions.execute(this)
+fun <R> ResultAction<R>.dispatchAsync(): Deferred<R> = dispatchActionAsync(this)
+
+@IgnorableReturnValue
+suspend fun <R> ResultAction<R>.execute(): R = executeAction(this)

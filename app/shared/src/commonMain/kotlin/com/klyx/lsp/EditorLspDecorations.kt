@@ -13,7 +13,7 @@ import io.github.lumkit.sweeteditor.TextRange
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-internal suspend fun EditorLsp.formatDocument(
+suspend fun EditorLsp.formatDocument(
     document: Document,
     controller: SweetEditorController,
     selection: TextRange? = null,

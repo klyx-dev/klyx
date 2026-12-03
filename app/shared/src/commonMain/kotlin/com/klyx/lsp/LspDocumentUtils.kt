@@ -1,6 +1,7 @@
 package com.klyx.lsp
 
 import com.klyx.core.utils.actualUri
+import com.klyx.lsp.types.fold
 import com.klyx.runtime.workspace.Document
 import com.klyx.runtime.workspace.DocumentLocation
 import com.klyx.runtime.workspace.Workspace
@@ -8,6 +9,9 @@ import io.github.lumkit.sweeteditor.highlight.HighlightDocumentDescriptor
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.path
 import io.github.vinceglb.filekit.resolve
+
+fun Diagnostic.messageText(): String =
+    message.fold(left = { it }, right = { it.value })
 
 object LspDocumentUtils {
 

@@ -34,6 +34,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            api(libs.sweeteditorCompose)
             implementation(project(":core"))
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.androidx.datastore.core)

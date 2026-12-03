@@ -1,13 +1,17 @@
 package com.klyx.runtime.action
 
 import com.klyx.core.action.Action
+import com.klyx.core.action.ResultAction
 import com.klyx.runtime.workspace.ProjectId
 import io.github.vinceglb.filekit.PlatformFile
+import kotlinx.io.files.Path
 import kotlinx.serialization.Serializable
 
-/** Opens a project, adds it to the workspace, and makes it the active project there. */
+/** Opens a project, adds it to the workspace, and makes it the active project there. Returns its [ProjectId]. */
 @Serializable
-data class OpenProject(val root: PlatformFile) : Action
+data class OpenProject(val root: PlatformFile) : ResultAction<ProjectId>
+
+fun OpenProject(path: Path) = OpenProject(PlatformFile(path))
 
 /** Makes one of the workspace's projects the current one. */
 @Serializable

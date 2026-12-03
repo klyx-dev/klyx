@@ -1,5 +1,6 @@
 package com.klyx.lsp
 
+import com.klyx.core.utils.actualUri
 import com.klyx.platform.OperatingSystem
 import com.klyx.platform.currentOperatingSystem
 import io.github.vinceglb.filekit.PlatformFile
@@ -15,7 +16,7 @@ internal fun LspServerConfig.canOpenPrivateFile(
 ): Boolean = !needsAccessibleFiles(operatingSystem) || supportsContentOnly
 
 internal fun LspServerConfig.canUseWorkspaceFolder(file: PlatformFile): Boolean =
-    canUseWorkspaceFolder(isAppPrivateFile(file))
+    file.actualUri().startsWith("file:") && canUseWorkspaceFolder(isAppPrivateFile(file))
 
 internal fun LspServerConfig.canUseWorkspaceFolder(
     isPrivate: Boolean,

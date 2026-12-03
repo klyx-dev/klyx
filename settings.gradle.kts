@@ -36,6 +36,8 @@ plugins {
 include(":app:android")
 include(":app:desktop")
 include(":app:shared")
+include(":ui:classic")
+include(":ui:m3")
 include(":core")
 include(":server")
 include(":lsp")

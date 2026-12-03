@@ -12,6 +12,7 @@ import com.klyx.lsp.types.OneOfThree
 import com.klyx.lsp.types.fold
 import com.klyx.platform.OperatingSystem
 import com.klyx.platform.currentOperatingSystem
+import io.github.vinceglb.filekit.path
 import io.matthewnelson.kmp.process.Process
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -146,7 +147,7 @@ class LspSession(
                         }
                         val targetPort =
                             if (config.socketPort > 0) config.socketPort else defaultPortForLanguage(config.languageId)
-                        val projectDir = rootUri?.removePrefix("file://")
+                        val projectDir = rootUri?.let(::fileForNavigationUri)?.path
                         println("[LSP] Starting Termux transport for ${config.languageId} (port: $targetPort, cmd: ${config.command})")
 
                         var connectionResult: LspServerConnection? = null

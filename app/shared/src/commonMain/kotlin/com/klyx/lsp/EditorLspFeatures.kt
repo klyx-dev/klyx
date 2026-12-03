@@ -6,25 +6,27 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 
-internal suspend fun EditorLsp.requestHover(document: Document, line: Int, column: Int): HoverState? {
+suspend fun EditorLsp.requestHover(document: Document, line: Int, column: Int): HoverState? {
     val session = sessionForDocument(document)
     val uri = LspDocumentUtils.uriOf(document, workspace)
     if (session != null && session.state.value == LspSessionState.Running) {
         val hover = session.hover(uri, line, column)
         if (hover != null) {
-            val text = hover.contents.fold(
+            val content = hover.contents.fold(
                 firstFn = { marked ->
-                    marked.fold(left = { it }, right = { (language, value) -> "```$language\n$value\n```" })
+                    val text = marked.fold(left = { it }, right = { (language, value) -> "```$language\n$value\n```" })
+                    MarkupContent(MarkupKind.Markdown, text)
                 },
                 secondFn = { list ->
-                    list.joinToString("\n\n") { marked ->
+                    val text = list.joinToString("\n\n") { marked ->
                         marked.fold(left = { it }, right = { (language, value) -> "```$language\n$value\n```" })
                     }
+                    MarkupContent(MarkupKind.Markdown, text)
                 },
-                thirdFn = { it.value }
+                thirdFn = { it }
             )
-            if (text.isNotBlank()) {
-                val state = HoverState(line, column, text.trim())
+            if (content.value.isNotBlank()) {
+                val state = HoverState(line, column, content.value.trim(), document.id, content.kind == MarkupKind.Markdown)
                 updateHover(state)
                 return state
             }
@@ -49,14 +51,14 @@ internal suspend fun EditorLsp.requestHover(document: Document, line: Int, colum
                 append("\n\n```$langId\n$declMatch\n```")
             }
         }
-        val state = HoverState(line, column, info)
+        val state = HoverState(line, column, info, document.id)
         updateHover(state)
         return state
     }
     return null
 }
 
-internal suspend fun EditorLsp.getCodeActions(
+suspend fun EditorLsp.getCodeActions(
     document: Document,
     range: Range,
     diagnostics: List<Diagnostic> = emptyList(),
@@ -67,7 +69,7 @@ internal suspend fun EditorLsp.getCodeActions(
     return session.codeAction(uri, range, diagnostics) ?: emptyList()
 }
 
-internal suspend fun EditorLsp.applyCodeAction(action: CodeAction) {
+suspend fun EditorLsp.applyCodeAction(action: CodeAction) {
     action.edit?.let { edit ->
         client.applyWorkspaceEdit(edit)
     }

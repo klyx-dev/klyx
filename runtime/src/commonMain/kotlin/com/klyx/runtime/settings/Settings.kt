@@ -29,6 +29,7 @@ data class Settings(
     val customLspServers: List<CustomLspServer> = emptyList(),
     val restorePreviousSession: Boolean = true,
     val keybindings: Map<String, String> = emptyMap(),
+    val dynamicColor: Boolean = false,
 )
 
 /**

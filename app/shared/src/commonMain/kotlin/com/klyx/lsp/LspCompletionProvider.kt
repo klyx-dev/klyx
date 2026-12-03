@@ -1,7 +1,6 @@
 package com.klyx.lsp
 
 import com.klyx.lsp.types.fold
-import com.klyx.ui.editor.scoreCompletion
 import io.github.lumkit.sweeteditor.CompletionContext
 import io.github.lumkit.sweeteditor.CompletionInsertTextFormat
 import io.github.lumkit.sweeteditor.CompletionItem

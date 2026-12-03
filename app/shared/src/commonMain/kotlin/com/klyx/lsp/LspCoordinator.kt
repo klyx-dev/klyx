@@ -1,12 +1,12 @@
 package com.klyx.lsp
 
-import com.klyx.document.DocumentPersistence
-import com.klyx.editor.EditorStore
+import androidx.compose.runtime.Immutable
+import com.klyx.runtime.document.DocumentPersistence
+import com.klyx.runtime.editor.EditorStore
 import com.klyx.runtime.settings.SettingsStore
 import com.klyx.runtime.workspace.Document
 import com.klyx.runtime.workspace.DocumentId
 import com.klyx.runtime.workspace.Workspace
-import com.klyx.ui.editor.CompletionUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -22,10 +22,13 @@ import org.koin.core.annotation.Single
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
+@Immutable
 data class HoverState(
     val line: Int,
     val column: Int,
     val content: String,
+    val documentId: DocumentId,
+    val isMarkdown: Boolean = true,
 )
 
 @Single
@@ -47,7 +50,7 @@ class EditorLsp(
 
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     internal val navigationHistory = ArrayDeque<CursorLocation>()
-    internal val referenceResults = MutableStateFlow<ReferenceResults?>(null)
+    val referenceResults = MutableStateFlow<ReferenceResults?>(null)
     internal var navigationJob: Job? = null
 
     val client = LspClientImpl(workspace, editorStore)

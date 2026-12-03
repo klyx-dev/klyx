@@ -4,7 +4,7 @@ import io.github.vinceglb.filekit.PlatformFile
 import java.io.File
 import java.net.URI
 
-internal actual fun fileForNavigationUri(uri: String): PlatformFile? {
+actual fun fileForNavigationUri(uri: String): PlatformFile? {
     return runCatching { PlatformFile(File(URI(uri))) }.getOrNull()
 }
 

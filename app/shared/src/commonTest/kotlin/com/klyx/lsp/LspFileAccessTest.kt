@@ -1,6 +1,6 @@
 package com.klyx.lsp
 
-import com.klyx.runtime.OperatingSystem
+import com.klyx.platform.OperatingSystem
 import com.klyx.runtime.settings.CustomLspServer
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe

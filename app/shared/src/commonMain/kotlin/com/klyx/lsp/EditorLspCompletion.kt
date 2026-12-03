@@ -2,9 +2,6 @@ package com.klyx.lsp
 
 import com.klyx.lsp.types.fold
 import com.klyx.runtime.workspace.Document
-import com.klyx.ui.editor.CompletionUiState
-import com.klyx.ui.editor.LspCompletionItemUi
-import com.klyx.ui.editor.scoreCompletion
 import io.github.lumkit.sweeteditor.SweetEditorController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -12,7 +9,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
 
-internal fun EditorLsp.triggerCompletionPopup(document: Document, controller: SweetEditorController) {
+fun EditorLsp.triggerCompletionPopup(document: Document, controller: SweetEditorController) {
     val uri = LspDocumentUtils.uriOf(document, workspace)
     val state = editorStates.getOrPut(document.id) { EditorLsp.EditorState() }
     state.completionJob?.cancel()

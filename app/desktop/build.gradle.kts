@@ -8,7 +8,7 @@ plugins {
 }
 
 dependencies {
-    implementation(project(":app:shared"))
+    implementation(project(":ui:classic"))
 
     implementation(compose.desktop.currentOs)
     implementation(libs.kotlinx.coroutinesSwing)

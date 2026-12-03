@@ -2,8 +2,6 @@ package com.klyx.lsp
 
 import com.klyx.lsp.types.fold
 import com.klyx.runtime.workspace.Document
-import com.klyx.ui.editor.LspCompletionItemUi
-import com.klyx.ui.editor.scoreCompletion
 import io.github.lumkit.sweeteditor.CompletionInsertTextFormat
 import io.github.lumkit.sweeteditor.EditorTextEdit
 import io.github.lumkit.sweeteditor.SweetEditorController
@@ -12,7 +10,7 @@ import io.github.lumkit.sweeteditor.TextRange
 import io.github.lumkit.sweeteditor.CompletionItem as SweetCompletionItem
 import io.github.lumkit.sweeteditor.CompletionItemKind as SweetItemKind
 
-internal fun EditorLsp.applyCompletion(item: LspCompletionItemUi, controller: SweetEditorController) {
+fun EditorLsp.applyCompletion(item: LspCompletionItemUi, controller: SweetEditorController) {
     dismissCompletionPopup()
     applyCompletionReplacingPrefix(item, controller)
 }
@@ -56,7 +54,7 @@ internal fun expandSnippetPlaceholders(template: String): Pair<String, Int> {
 private val snippetDefaultPattern = Regex("""\$\{(\d+):([^}]*)\}""")
 private val snippetTabStopPattern = Regex("""\$(\d+)""")
 
-internal suspend fun EditorLsp.resolveCompletionDoc(
+suspend fun EditorLsp.resolveCompletionDoc(
     document: Document,
     item: LspCompletionItemUi
 ): LspCompletionItemUi {

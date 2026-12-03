@@ -2,7 +2,6 @@ package com.klyx.lsp
 
 import com.klyx.core.Log
 import com.klyx.core.utils.actualUri
-import com.klyx.core.utils.isFileUri
 import com.klyx.core.utils.isTermuxUri
 import com.klyx.runtime.workspace.Document
 import com.klyx.runtime.workspace.DocumentLocation
@@ -28,7 +27,7 @@ internal fun EditorLsp.sessionForDocument(document: Document): LspSession? {
 private fun EditorLsp.canAttachDocument(document: Document, config: LspServerConfig): Boolean {
     if (config.canOpenPrivateFile()) return true
     val file = LspDocumentUtils.fileOf(document, workspace) ?: return false
-    return termuxSnapshotSource(file) != null || !isAppPrivateFile(file)
+    return termuxSnapshotSource(file) != null || (file.actualUri().startsWith("file:") && !isAppPrivateFile(file))
 }
 
 internal fun shouldLaunchLspFor(document: Document): Boolean {
@@ -58,7 +57,7 @@ internal fun EditorLsp.attachAllOpenDocuments(languageId: String, session: LspSe
 }
 
 @IgnorableReturnValue
-internal suspend fun EditorLsp.ensureSession(document: Document, silent: Boolean = true): LspSession? {
+suspend fun EditorLsp.ensureSession(document: Document, silent: Boolean = true): LspSession? {
     val ext = document.name.substringAfterLast('.', "").lowercase()
     val langId = LspDocumentUtils.languageIdOf(document)
     if (!LspServerRegistry.hasServerFor(langId, ext)) {
@@ -78,11 +77,16 @@ internal suspend fun EditorLsp.ensureSession(document: Document, silent: Boolean
         }
 
     if (!canAttachDocument(document, config)) {
-        if (!silent) reportError("${config.languageId} requires filesystem access unavailable for app-private files in Termux.")
+        val message = "${config.languageId} requires a file path accessible to the language server."
+        Log.w("LSP", message)
+        if (!silent) reportError(message)
         return null
     }
 
-    if (!termuxConsent.canStart(config)) return null
+    if (!termuxConsent.canStart(config)) {
+        Log.i("LSP", "Waiting for Termux RUN_COMMAND permission before starting ${config.languageId}")
+        return null
+    }
 
     val existing = sessions[langId]
     if (existing != null) {
@@ -107,19 +111,24 @@ internal suspend fun EditorLsp.ensureSession(document: Document, silent: Boolean
 
     val docPath = LspDocumentUtils.fileOf(document, workspace)
     val librarySource = docPath?.let(::termuxSnapshotSource)
+    val serverFile = docPath?.actualUri()?.takeIf { it.startsWith("file:") }?.let(::fileForNavigationUri)
     val activeProj = when (val location = document.location) {
         is DocumentLocation.Project -> workspace.projects.value[location.projectId]
         is DocumentLocation.Platform -> workspace.activeProjectId.value
             ?.let { workspace.projects.value[it] }
-            ?.takeIf { librarySource != null || (docPath != null && isPathInDirectories(docPath.path, listOf(it.root.path))) }
+            ?.takeIf { project ->
+                val root = fileForNavigationUri(project.root.actualUri())
+                librarySource != null || (serverFile != null && root != null &&
+                    isPathInDirectories(serverFile.path, listOf(root.path)))
+            }
     }
 
     val contentOnly = librarySource == null && config.needsAccessibleFiles() && docPath?.let(::isAppPrivateFile) == true
     val projectRoot = if (!contentOnly) {
-        (activeProj?.root ?: if (librarySource == null) findProjectRoot(docPath) else null)?.takeIf(config::canUseWorkspaceFolder)
+        val markerFile = if (docPath?.isTermuxUri() == true) docPath else serverFile
+        activeProj?.root?.takeIf(config::canUseWorkspaceFolder)
+            ?: if (librarySource == null) findProjectRoot(markerFile)?.takeIf(config::canUseWorkspaceFolder) else null
     } else null
-
-    if (projectRoot?.isTermuxUri() == false && !projectRoot.isFileUri()) return null
 
     val session = existing ?: LspSession(
         config = config,
@@ -155,19 +164,20 @@ internal suspend fun EditorLsp.ensureSession(document: Document, silent: Boolean
     Log.i("LSP", "Starting session for ${config.languageId} with root: $rootUri")
     val started = session.start(rootUri, folders)
     updateActiveSessions()
-    if (!started && !silent) {
+    if (!started) {
         val base = session.startError ?: "Unknown error"
+        Log.e("LSP", "${config.languageId} failed to start: $base")
+        if (silent) return null
         val hint = when {
             config.command == "vtsls" -> "$base\nInstall the language server in Termux: pkg install -y nodejs && npm i -g @vtsls/language-server"
             else -> base
         }
         reportError("${config.languageId} language server failed to start: $hint")
-        Log.e("LSP", "${config.languageId} failed to start: $hint")
     }
     return if (started) session else null
 }
 
-internal suspend fun EditorLsp.restartSession(languageId: String): Boolean {
+suspend fun EditorLsp.restartSession(languageId: String): Boolean {
     val session = sessions.remove(languageId) ?: return false
     session.close()
     updateActiveSessions()

@@ -2,7 +2,7 @@ package com.klyx.lsp
 
 import com.klyx.core.utils.actualUri
 import com.klyx.core.utils.relativeTo
-import com.klyx.editor.DocumentJump
+import com.klyx.runtime.editor.DocumentJump
 import com.klyx.runtime.workspace.Document
 import com.klyx.runtime.workspace.DocumentLocation
 import com.klyx.runtime.workspace.EditorGroupId
@@ -19,11 +19,11 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal expect fun fileForNavigationUri(uri: String): PlatformFile?
+expect fun fileForNavigationUri(uri: String): PlatformFile?
 
 internal expect suspend fun resolveDefinitionAccess(uri: String, roots: List<PlatformFile>): PlatformFile?
 
-internal data class CursorLocation(
+data class CursorLocation(
     val document: Document,
     val project: ProjectId?,
     val group: EditorGroupId?,
@@ -43,10 +43,10 @@ private fun EditorLsp.cursorLocation(): CursorLocation? {
     )
 }
 
-internal data class ReferenceResults(val origin: CursorLocation, val locations: List<Location>)
+data class ReferenceResults(val origin: CursorLocation, val locations: List<Location>)
 
-internal fun EditorLsp.goToDefinition() = requestNavigation(references = false)
-internal fun EditorLsp.findReferences() = requestNavigation(references = true)
+fun EditorLsp.goToDefinition() = requestNavigation(references = false)
+fun EditorLsp.findReferences() = requestNavigation(references = true)
 
 private fun EditorLsp.requestNavigation(references: Boolean) {
     navigationJob?.cancel()
@@ -89,7 +89,7 @@ private fun EditorLsp.requestNavigation(references: Boolean) {
     }
 }
 
-internal fun EditorLsp.selectReference(results: ReferenceResults, target: Location) {
+fun EditorLsp.selectReference(results: ReferenceResults, target: Location) {
     referenceResults.value = null
     navigationJob?.cancel()
     navigationJob = scope.launch(Dispatchers.Main.immediate) {
@@ -131,7 +131,7 @@ private suspend fun EditorLsp.navigateToLocation(origin: CursorLocation, target:
     rememberCursor(origin)
 }
 
-internal fun EditorLsp.rememberCursor() {
+fun EditorLsp.rememberCursor() {
     cursorLocation()?.let { rememberCursor(it) }
 }
 
@@ -166,7 +166,7 @@ private fun EditorLsp.reveal(location: DocumentLocation, name: String, line: Int
     editorStore.pendingJump = DocumentJump(id, line, column)
 }
 
-internal fun EditorLsp.goBack() {
+fun EditorLsp.goBack() {
     navigationJob?.cancel()
     while (navigationHistory.isNotEmpty()) {
         val previous = navigationHistory.removeLast()

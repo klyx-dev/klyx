@@ -15,7 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @SuppressLint("UseKtx")
-internal actual fun fileForNavigationUri(uri: String): PlatformFile? {
+actual fun fileForNavigationUri(uri: String): PlatformFile? {
     val parsed = Uri.parse(uri)
     return when (parsed.scheme) {
         "content" -> PlatformFile(parsed)

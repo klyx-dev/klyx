@@ -1,7 +1,6 @@
 package com.klyx.lsp
 
 import com.klyx.runtime.workspace.Document
-import com.klyx.ui.editor.CompletionItemRow
 import io.github.lumkit.sweeteditor.SweetEditorController
 import io.github.lumkit.sweeteditor.TextChangeKind
 import kotlinx.coroutines.delay
@@ -9,7 +8,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlin.time.Duration.Companion.milliseconds
 
-internal fun EditorLsp.bindEditor(document: Document, controller: SweetEditorController) {
+fun EditorLsp.bindEditor(document: Document, controller: SweetEditorController) {
     val state = editorStates.getOrPut(document.id) { EditorLsp.EditorState() }
     val unbindList = state.disposables
     unbindList.forEach { it.invoke() }
@@ -18,14 +17,6 @@ internal fun EditorLsp.bindEditor(document: Document, controller: SweetEditorCon
     val uri = LspDocumentUtils.uriOf(document, workspace)
     state.uri = uri
     val langId = LspDocumentUtils.languageIdOf(document)
-
-    controller.setCompletionItemRenderer { item, selected, theme ->
-        CompletionItemRow(
-            item = item,
-            selected = selected,
-            theme = theme,
-        )
-    }
 
     bindTextChanges(document, controller, state, uri)
     bindPointerEvents(document, controller, state, uri)
@@ -163,7 +154,7 @@ private fun EditorLsp.openEditorDocument(
     }
 }
 
-internal fun EditorLsp.unbindEditor(document: Document) {
+fun EditorLsp.unbindEditor(document: Document) {
     val state = editorStates.remove(document.id)
     state?.disposables?.forEach { it.invoke() }
     state?.changeJob?.cancel()
@@ -177,6 +168,9 @@ internal fun EditorLsp.unbindEditor(document: Document) {
     }
     if (activeCompletion.value?.documentId == document.id) {
         updateCompletion(null)
+    }
+    if (activeHover.value?.documentId == document.id) {
+        dismissHover()
     }
     documentCodeLenses.remove(document.id)
 

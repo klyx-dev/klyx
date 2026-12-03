@@ -83,7 +83,7 @@ internal fun EditorLsp.observeServerAvailability() {
     }
 }
 
-internal fun EditorLsp.refreshServerAvailability() {
+fun EditorLsp.refreshServerAvailability() {
     scope.launch {
         if (currentOperatingSystem != OperatingSystem.Android) return@launch
         val customs = settingsStore.settings.value.customLspServers.map { it.toConfig() }

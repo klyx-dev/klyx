@@ -27,6 +27,7 @@ subprojects {
 
             freeCompilerArgs.addAll(
                 "-Wextra",
+                "-Xexpect-actual-classes",
                 "-Xcollection-literals",
                 "-Xconsistent-data-class-copy-visibility", // generates copy() with the same visibility as the constructor
                 "-Xexplicit-context-arguments",
