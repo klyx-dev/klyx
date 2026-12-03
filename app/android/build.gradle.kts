@@ -42,12 +42,14 @@ android {
         create("classic") {
             dimension = "design"
             versionNameSuffix = "-classic"
+            manifestPlaceholders["predictiveBackEnabled"] = "false"
         }
 
         create("m3") {
             dimension = "design"
             applicationIdSuffix = ".m3"
             versionNameSuffix = "-m3"
+            manifestPlaceholders["predictiveBackEnabled"] = "true"
         }
     }
 

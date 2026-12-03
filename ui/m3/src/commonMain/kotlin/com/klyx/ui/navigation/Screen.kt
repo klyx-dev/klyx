@@ -7,3 +7,6 @@ sealed interface Screen
 
 @Serializable
 data object Workspaces : Screen
+
+@Serializable
+data object Settings : Screen

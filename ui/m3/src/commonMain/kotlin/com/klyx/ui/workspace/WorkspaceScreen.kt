@@ -14,10 +14,12 @@ import androidx.compose.material.icons.outlined.Feedback
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.FormatAlignLeft
 import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Redo
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.SaveAs
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Undo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
@@ -42,14 +44,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.isMetaPressed
-import androidx.compose.ui.input.key.isShiftPressed
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -61,6 +59,8 @@ import com.klyx.resources.more
 import com.klyx.ui.Menu
 import com.klyx.ui.icons.DockToRight
 import com.klyx.ui.icons.M3Icons
+import com.klyx.ui.navigation.LocalNavigator
+import com.klyx.ui.navigation.Settings
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -68,8 +68,13 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun WorkspaceScreen() {
     val vm = koinViewModel<WorkspaceViewModel>()
+    val navigator = LocalNavigator.current
+    val settingsOpen = navigator.backStack.lastOrNull() == Settings
 
     val editorFont by vm.editorFont.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val canUndo by vm.canUndo.collectAsStateWithLifecycle()
+    val canRedo by vm.canRedo.collectAsStateWithLifecycle()
     val editorFontFamily = editorFont.family()
     val state by vm.editorState.collectAsStateWithLifecycle()
     val error by vm.editorError.collectAsStateWithLifecycle()
@@ -105,6 +110,15 @@ fun WorkspaceScreen() {
                         }
                     },
                     actions = {
+                        if (settings.showUndoRedoButtons) {
+                            val editable = activeDocument?.let { !vm.isReadOnly(it) } == true
+                            IconButton(onClick = vm::undo, enabled = editable && canUndo) {
+                                Icon(Icons.Outlined.Undo, "Undo")
+                            }
+                            IconButton(onClick = vm::redo, enabled = editable && canRedo) {
+                                Icon(Icons.Outlined.Redo, "Redo")
+                            }
+                        }
                         var showMore by remember { mutableStateOf(false) }
                         ShowMoreButton(onClick = { showMore = !showMore })
 
@@ -114,6 +128,7 @@ fun WorkspaceScreen() {
                             canSave = state.selectedId in state.dirty,
                             canSaveAll = state.dirty.isNotEmpty(),
                             hasActiveDocument = state.selectedId != null,
+                            shortcuts = settings.keybindings,
                             onOpenProject = vm::openProjectPicker,
                             onOpenFile = vm::openFilePicker,
                             onSave = vm::saveActive,
@@ -138,11 +153,15 @@ fun WorkspaceScreen() {
                     .padding(innerPadding)
                     .consumeWindowInsets(innerPadding)
                     .onPreviewKeyEvent { event ->
-                        if (event.key != Key.S || !(event.isCtrlPressed || event.isMetaPressed)) {
-                            return@onPreviewKeyEvent false
-                        }
+                        val shortcut = event.workspaceShortcut(settings.keybindings) ?: return@onPreviewKeyEvent false
                         if (event.type == KeyEventType.KeyDown) {
-                            if (event.isShiftPressed) vm.saveAll() else vm.saveActive()
+                            when (shortcut) {
+                                WorkspaceShortcut.Save -> if (activeDocument != null) vm.saveActive()
+                                WorkspaceShortcut.SaveAll -> vm.saveAll()
+                                WorkspaceShortcut.Format -> if (activeDocument != null) vm.formatDocument()
+                                WorkspaceShortcut.ShowDocumentation -> if (activeDocument != null) vm.showHoverDocumentation()
+                                WorkspaceShortcut.RestartServer -> if (activeDocument != null) vm.restartLanguageServer()
+                            }
                         }
                         true
                     },
@@ -157,7 +176,9 @@ fun WorkspaceScreen() {
                     bind = vm::bind,
                     activate = vm::activate,
                 ) { controller ->
-                    EditorLanguagePopups(document.id, controller, readOnly)
+                    if (!settingsOpen) {
+                        EditorLanguagePopups(document.id, controller, readOnly)
+                    }
                 }
             }
         }
@@ -195,6 +216,7 @@ private fun MoreOptions(
     canSave: Boolean,
     canSaveAll: Boolean,
     hasActiveDocument: Boolean,
+    shortcuts: Map<String, String>,
     onOpenProject: () -> Unit,
     onOpenFile: () -> Unit,
     onSave: () -> Unit,
@@ -203,6 +225,9 @@ private fun MoreOptions(
     onRestartLanguageServer: () -> Unit,
     onShowHoverDocumentation: () -> Unit,
 ) {
+    val navigator = LocalNavigator.current
+    val focusManager = LocalFocusManager.current
+
     Menu(
         expanded = show,
         onDismissRequest = onDismissRequest,
@@ -218,7 +243,7 @@ private fun MoreOptions(
             item(
                 "Save",
                 icon = Icons.Outlined.Save,
-                shortcut = "Ctrl+S",
+                shortcut = WorkspaceShortcut.Save.menuLabel(shortcuts),
                 enabled = canSave,
                 onClick = onSave,
             )
@@ -226,7 +251,7 @@ private fun MoreOptions(
             item(
                 "Save All",
                 icon = Icons.Outlined.SaveAs,
-                shortcut = "Ctrl+Shift+S",
+                shortcut = WorkspaceShortcut.SaveAll.menuLabel(shortcuts),
                 enabled = canSaveAll,
                 onClick = onSaveAll,
             )
@@ -236,6 +261,7 @@ private fun MoreOptions(
             item(
                 "Format Document",
                 icon = Icons.Outlined.FormatAlignLeft,
+                shortcut = WorkspaceShortcut.Format.menuLabel(shortcuts),
                 enabled = hasActiveDocument,
                 onClick = onFormat,
             )
@@ -249,12 +275,14 @@ private fun MoreOptions(
                     item(
                         "Show Documentation",
                         icon = Icons.Outlined.MenuBook,
+                        shortcut = WorkspaceShortcut.ShowDocumentation.menuLabel(shortcuts),
                         onClick = onShowHoverDocumentation,
                     )
 
                     item(
                         "Restart Server",
                         icon = Icons.Outlined.Refresh,
+                        shortcut = WorkspaceShortcut.RestartServer.menuLabel(shortcuts),
                         onClick = onRestartLanguageServer,
                     )
                 }
@@ -262,11 +290,20 @@ private fun MoreOptions(
         }
 
         group {
-            item("Settings", Icons.Outlined.Settings, enabled = false) {}
+            item("Settings", Icons.Outlined.Settings) {
+                focusManager.clearFocus()
+                navigator.navigate(Settings)
+            }
+
             item("Send Feedback", Icons.Outlined.Feedback, enabled = false) {}
         }
     }
 }
+
+private fun WorkspaceShortcut.menuLabel(overrides: Map<String, String>): String? =
+    binding(overrides).takeIf { it.isNotEmpty() }?.split('+')?.joinToString("+") { part ->
+        part.replaceFirstChar { it.uppercase() }
+    }
 
 @Composable
 private fun ShowMoreButton(onClick: () -> Unit) {

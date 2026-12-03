@@ -45,16 +45,11 @@ internal fun WorkspaceEditor(
     modifier: Modifier = Modifier,
     editor: @Composable (Document, Boolean) -> Unit,
 ) {
-    if (state.documents.isEmpty()) {
-        Box(modifier = modifier, contentAlignment = Alignment.Center) {
-            Text("Open a file to start editing", style = MaterialTheme.typography.bodyLarge)
-        }
-        return
-    }
+    val visibleDocuments = state.visibleDocuments
 
     Column(modifier = modifier) {
-        EditorTabBar(
-            tabs = state.documents.map { document ->
+        if (visibleDocuments.isNotEmpty()) EditorTabBar(
+            tabs = visibleDocuments.map { document ->
                 EditorTab(
                     id = document.id,
                     title = document.name,
@@ -86,25 +81,36 @@ internal fun WorkspaceEditor(
                         item("Close") { onClose(tab.id) }
 
                         item("Close Others") {
-                            state.documents
+                            visibleDocuments
                                 .filter { it.id != tab.id }
                                 .forEach { onClose(it.id) }
                         }
 
                         item("Close All") {
-                            state.documents.forEach { onClose(it.id) }
+                            visibleDocuments.forEach { onClose(it.id) }
                         }
                     }
                 }
             },
         )
 
-        EditorStack(
-            selectedId = state.selectedId,
-            documents = state.documents,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            editor = editor
-        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            EditorStack(
+                selectedId = state.selectedId,
+                documents = state.documents,
+                modifier = Modifier.fillMaxSize(),
+                editor = editor
+            )
+
+            if (state.selectedId == null) {
+                Text("Open a file to start editing", style = MaterialTheme.typography.bodyLarge)
+            }
+        }
     }
 }
 

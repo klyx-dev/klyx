@@ -8,8 +8,9 @@ import androidx.compose.runtime.remember
 
 class Navigator(val backStack: MutableList<Screen>) {
 
-    @IgnorableReturnValue
-    fun back() = backStack.removeAt(backStack.lastIndex)
+    fun back() {
+        if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+    }
 
     fun navigate(screen: Screen) {
         backStack.add(screen)
