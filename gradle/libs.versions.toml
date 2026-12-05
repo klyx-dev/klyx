@@ -86,7 +86,7 @@ kmpProcess = "io.matthewnelson.kmp-process:process:0.5.0"
 filekit-dialogs = "io.github.vinceglb:filekit-dialogs:0.17.1"
 
 documentFileCompat = "com.lazygeniouz:dfc:2.0"
-molecule = "app.cash.molecule:molecule-runtime:2.2.0"
+molecule = "app.cash.molecule:molecule-runtime:2.3.0"
 
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 sweeteditorCompose = { module = "io.github.lumkit:sweeteditor-compose", version.ref = "sweeteditorCompose" }
