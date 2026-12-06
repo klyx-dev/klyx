@@ -9,10 +9,7 @@ plugins {
 
 dependencies {
     implementation(project(":ui:classic"))
-
-    implementation(compose.desktop.currentOs)
     implementation(libs.kotlinx.coroutinesSwing)
-
     implementation(libs.compose.uiToolingPreview)
 }
 
