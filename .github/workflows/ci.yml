@@ -103,7 +103,7 @@ jobs:
           API="https://api.telegram.org/bot${TOKEN}"
           MAX_CHUNK=3500
           MAX_BODY=2500
-          SEP=$'\n'
+          SEP=$'\n\n'
 
           valid_base() {
             [ -n "${1:-}" ] && [ "$1" != "$ZERO" ] &&
