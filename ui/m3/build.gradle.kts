@@ -66,7 +66,7 @@ kotlin {
             implementation("org.jetbrains.compose.material:material-icons-extended:1.5.12")
 
             implementation("com.mikepenz:multiplatform-markdown-renderer:0.46.0")
-            implementation("com.mikepenz:multiplatform-markdown-renderer-m3:0.43.0")
+            implementation("com.mikepenz:multiplatform-markdown-renderer-m3:0.46.0")
             implementation("com.mikepenz:multiplatform-markdown-renderer-code:0.46.0")
         }
     }
