@@ -20,6 +20,9 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.serialization.protobuf)
 
+    testImplementation(libs.kotlin.test)
+    testImplementation(libs.kotlin.testJunit)
+
     implementation(libs.compose.uiToolingPreview)
     debugImplementation(libs.compose.uiTooling)
 }
