@@ -89,6 +89,7 @@ documentFileCompat = "com.lazygeniouz:dfc:2.0"
 molecule = "app.cash.molecule:molecule-runtime:2.3.0"
 
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
+kotlinx-serialization-protobuf = { module = "org.jetbrains.kotlinx:kotlinx-serialization-protobuf", version.ref = "kotlinx-serialization" }
 sweeteditorCompose = { module = "io.github.lumkit:sweeteditor-compose", version.ref = "sweeteditorCompose" }
 sweetlineCompose = { module = "io.github.lumkit:sweetline-compose", version.ref = "sweeteditorCompose" }
 

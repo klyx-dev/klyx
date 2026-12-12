@@ -193,9 +193,13 @@ object CrashReporter {
     @RequiresApi(Build.VERSION_CODES.R)
     private fun readTrace(info: ApplicationExitInfo) = try {
         info.traceInputStream?.use { input ->
-            val buffer = ByteArray(64 * 1024)
-            val read = input.read(buffer)
-            if (read > 0) String(buffer, 0, read) else ""
+            if (info.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
+                NativeCrashTrace.read(input)
+            } else {
+                val buffer = ByteArray(64 * 1024)
+                val read = input.read(buffer)
+                if (read > 0) String(buffer, 0, read) else ""
+            }
         } ?: ""
     } catch (_: Throwable) {
         ""
