@@ -303,6 +303,7 @@ class LspClientImpl(
     override suspend fun telemetryEvent(params: OneOf<LSPObject, LSPArray>) {
     }
 
+    @IgnorableReturnValue
     suspend fun applyWorkspaceEdit(edit: WorkspaceEdit): Boolean = withContext(Dispatchers.Main) {
         applyWorkspaceEditInternal(edit)
     }
