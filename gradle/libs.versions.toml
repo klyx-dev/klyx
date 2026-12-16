@@ -77,7 +77,7 @@ androidx-datastore-coreOkio = { module = "androidx.datastore:datastore-core-okio
 
 kotlinx-io-core = { module = "org.jetbrains.kotlinx:kotlinx-io-core", version.ref = "kotlinx-io" }
 
-composeunstyled = "com.composables:composeunstyled:2.10.2"
+composeunstyled = "com.composables:composeunstyled:2.11.0"
 androidx-navigation3-ui = "org.jetbrains.androidx.navigation3:navigation3-ui:1.2.0"
 androidx-lifecycle-viewmodelNavigation3 = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-navigation3", version.ref = "androidx-lifecycle" }
 androidx-navigationeventCompose = { module = "androidx.navigationevent:navigationevent-compose", version.ref = "navigationevent" }
