@@ -2,17 +2,21 @@
 
 package com.klyx.ui.workspace
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.FormatAlignLeft
 import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Redo
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Save
@@ -33,6 +37,7 @@ import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
@@ -41,7 +46,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -52,15 +59,22 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.klyx.core.resources.FontOption
 import com.klyx.core.resources.Strings
+import com.klyx.platform.Platform
+import com.klyx.platform.currentPlatform
 import com.klyx.resources.more
 import com.klyx.ui.Menu
 import com.klyx.ui.icons.DockToRight
 import com.klyx.ui.icons.M3Icons
 import com.klyx.ui.navigation.LocalNavigator
 import com.klyx.ui.navigation.Settings
+import com.klyx.web.PreviewAction
+import com.klyx.web.isWebFile
+import com.klyx.web.rememberWebPreview
+import com.klyx.web.webPreviewGestures
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -68,6 +82,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun WorkspaceScreen() {
     val vm = koinViewModel<WorkspaceViewModel>()
+    val previewWebsite = rememberWebPreview()
     val navigator = LocalNavigator.current
     val focusManager = LocalFocusManager.current
     val settingsOpen = navigator.backStack.lastOrNull() == Settings
@@ -84,7 +99,8 @@ fun WorkspaceScreen() {
     val readOnly = activeDocument?.let(vm::isReadOnly) == true
     var panel by remember(state.selectedId) { mutableStateOf<WorkspaceShortcut?>(null) }
 
-    fun available(command: WorkspaceShortcut) = command.available(activeDocument != null, readOnly)
+    fun available(command: WorkspaceShortcut) = command.available(activeDocument != null, readOnly) &&
+            (command != WorkspaceShortcut.PreviewWebsite || activeDocument?.isWebFile == true)
 
     fun execute(command: WorkspaceShortcut) {
         if (!available(command)) return
@@ -93,21 +109,26 @@ fun WorkspaceScreen() {
         when (command) {
             WorkspaceShortcut.Palette, WorkspaceShortcut.Find,
             WorkspaceShortcut.Replace, WorkspaceShortcut.GoToLine -> panel = command
+
+            WorkspaceShortcut.PreviewWebsite -> activeDocument?.let { previewWebsite(it, PreviewAction.Run) }
             WorkspaceShortcut.OpenFile -> vm.openFilePicker()
             WorkspaceShortcut.OpenProject -> vm.openProjectPicker()
             WorkspaceShortcut.Settings -> {
                 focusManager.clearFocus()
                 navigator.navigate(Settings)
             }
+
             WorkspaceShortcut.Next, WorkspaceShortcut.Previous -> {
                 val tabs = state.visibleDocuments
                 val index = tabs.indexOfFirst { it.id == state.selectedId }
                 val step = if (command == WorkspaceShortcut.Next) 1 else -1
                 if (index >= 0) vm.selectDocument(tabs[(index + step).mod(tabs.size)].id)
             }
+
             WorkspaceShortcut.TogglePin -> activeDocument?.let {
                 if (it.id in state.pinned) vm.unpinDocument(it.id) else vm.pinDocument(it.id)
             }
+
             WorkspaceShortcut.CloseTab -> activeDocument?.let { vm.closeDocument(it.id) }
             WorkspaceShortcut.ToggleWrap -> vm.toggleWordWrap()
             WorkspaceShortcut.MoveUp -> editor?.moveLineUp()
@@ -165,6 +186,12 @@ fun WorkspaceScreen() {
                         }
                     },
                     actions = {
+                        if (activeDocument?.isWebFile == true) {
+                            RunWebsiteButton { action ->
+                                panel = null
+                                previewWebsite(activeDocument, action)
+                            }
+                        }
                         if (settings.showUndoRedoButtons) {
                             val editable = activeDocument != null && !readOnly
                             IconButton(onClick = vm::undo, enabled = editable && canUndo) {
@@ -255,6 +282,27 @@ fun WorkspaceScreen() {
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun RunWebsiteButton(onPreview: (PreviewAction) -> Unit) {
+    if (currentPlatform != Platform.ANDROID) {
+        IconButton(onClick = { onPreview(PreviewAction.Run) }) {
+            Icon(Icons.Outlined.PlayArrow, "Preview website")
+        }
+        return
+    }
+
+    Box(
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .size(40.dp)
+            .clip(CircleShape)
+            .webPreviewGestures(onPreview),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Outlined.PlayArrow, "Run with Eruda")
     }
 }
 

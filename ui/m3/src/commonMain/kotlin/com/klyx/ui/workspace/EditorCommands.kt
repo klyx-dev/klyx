@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.FindReplace
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.FormatAlignLeft
 import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Save
@@ -279,6 +280,7 @@ internal fun CommandList(
 }
 
 private fun WorkspaceShortcut.icon(): ImageVector = when (this) {
+    WorkspaceShortcut.PreviewWebsite -> Icons.Outlined.PlayArrow
     WorkspaceShortcut.OpenFile -> Icons.Outlined.Description
     WorkspaceShortcut.OpenProject -> Icons.Outlined.FolderOpen
     WorkspaceShortcut.Settings -> Icons.Outlined.Settings

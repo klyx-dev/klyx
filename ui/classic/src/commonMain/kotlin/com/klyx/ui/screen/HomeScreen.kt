@@ -101,6 +101,10 @@ import com.klyx.editor.EditorStack
 import com.klyx.runtime.editor.EditorStore
 import com.klyx.runtime.settings.EditorPreferences
 import com.klyx.runtime.settings.SettingsStore
+import com.klyx.web.PreviewAction
+import com.klyx.web.isWebFile
+import com.klyx.web.rememberWebPreview
+import com.klyx.web.webPreviewGestures
 import com.klyx.runtime.workspace.Document
 import com.klyx.runtime.workspace.DocumentLocation
 import com.klyx.runtime.workspace.EditorGroup
@@ -588,6 +592,8 @@ private fun TopBarOverflowMenu(
 
     val activeDocId by editors.activeDocumentId.collectAsState()
     val hasActiveDoc = activeDocId != null
+    val previewWebsite = rememberWebPreview()
+    val webDocument = activeDocId?.let(workspace::document)?.takeIf { it.isWebFile }
 
     UnstyledDropdownMenu(
         expanded = expanded,
@@ -601,6 +607,26 @@ private fun TopBarOverflowMenu(
             KxMenuPanel {
                 when (menuPage) {
                     OverflowMenuPage.Main -> {
+                        if (webDocument != null) {
+                            fun preview(action: PreviewAction) {
+                                expanded = false
+                                previewWebsite(webDocument, action)
+                            }
+
+                            if (currentPlatform == Platform.ANDROID) {
+                                Text(
+                                    text = "preview website",
+                                    style = Theme[typography][label],
+                                    color = Theme[colors][textPrimary],
+                                    modifier = Modifier.fillMaxWidth()
+                                        .clip(kxSmallShape())
+                                        .webPreviewGestures(::preview)
+                                        .padding(vertical = 10.dp, horizontal = 14.dp),
+                                )
+                            } else {
+                                KxMenuItem(label = "preview website", onClick = { preview(PreviewAction.Run) })
+                            }
+                        }
                         KxMenuItem(
                             label = "command palette",
                             trailing = EditorCommand.Palette.binding(bindings),

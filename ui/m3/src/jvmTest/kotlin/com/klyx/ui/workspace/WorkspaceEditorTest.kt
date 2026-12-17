@@ -92,6 +92,8 @@ class WorkspaceEditorTest : FunSpec({
         val remappedSave = KeyEvent(Key.K, KeyEventType.KeyDown, isMetaPressed = true, isShiftPressed = true)
         val overrides = mapOf("Save" to "Shift+Cmd+K", "Close" to "ctrl+s")
 
+        val preview = KeyEvent(Key.P, KeyEventType.KeyDown, isCtrlPressed = true, isAltPressed = true)
+        preview.workspaceShortcut(emptyMap()) shouldBe WorkspaceShortcut.PreviewWebsite
         save.workspaceShortcut(emptyMap()) shouldBe WorkspaceShortcut.Save
         save.workspaceShortcut(overrides) shouldBe null
         remappedSave.workspaceShortcut(overrides) shouldBe WorkspaceShortcut.Save

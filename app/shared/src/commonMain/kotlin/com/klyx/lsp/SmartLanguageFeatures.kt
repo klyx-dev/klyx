@@ -159,6 +159,39 @@ object SmartLanguageFeatures {
             SmartSnippet("err", "Error check", "if err != nil {\n    return \${0:err}\n}"),
         )
 
+        "html" -> listOf(
+            SmartSnippet(
+                "html5", "Responsive HTML page", $$"""
+                    <!doctype html>
+                    <html lang="en">
+                    <head>
+                      <meta charset="utf-8">
+                      <meta name="viewport" content="width=device-width, initial-scale=1">
+                      <title>${1:Page title}</title>
+                    </head>
+                    <body>
+                      ${0}
+                    </body>
+                    </html>
+                """.trimIndent()
+            ),
+            SmartSnippet("linkcss", "Link stylesheet", $$"""<link rel="stylesheet" href="${1:styles.css}">"""),
+            SmartSnippet("scriptjs", "Load JavaScript", $$"""<script src="${1:script.js}" defer></script>"""),
+            SmartSnippet("anchor", "Link", $$"""<a href="${1:url}">${2:Link text}</a>"""),
+            SmartSnippet("image", "Image with alternative text", $$"""<img src="${1:image.png}" alt="${2:Description}">"""),
+            SmartSnippet("btn", "Button", $$"""<button type="button">${1:Click me}</button>"""),
+        )
+
+        "css" -> listOf(
+            SmartSnippet("flexcenter", "Center with Flexbox", "display: flex;\nalign-items: center;\njustify-content: center;"),
+            SmartSnippet(
+                "autogrid", "Responsive grid",
+                $$"display: grid;\ngrid-template-columns: repeat(auto-fit, minmax(${1:16rem}, 1fr));\ngap: ${2:1rem};"
+            ),
+            SmartSnippet("media", "Media query", $$"@media (min-width: ${1:768px}) {\n  ${0}\n}"),
+            SmartSnippet("cssvar", "Custom property", $$"var(--${1:name}, ${2:inherit})"),
+        )
+
         "typescript", "javascript" -> listOf(
             SmartSnippet("fn", "Function", "function \${1:name}(\${2:args}) {\n    \${0}\n}"),
             SmartSnippet("afn", "Arrow function", "(\${1:args}) => {\n    \${0}\n}"),
@@ -170,6 +203,10 @@ object SmartLanguageFeatures {
                 "For loop",
                 "for (let \${1:i} = 0; \${1:i} < \${2:arr}.length; \${1:i}++) {\n    \${0}\n}"
             ),
+            SmartSnippet("query", "Select an element", $$"""document.querySelector("${1:selector}")"""),
+            SmartSnippet("listen", "Event listener", $$"""${1:element}.addEventListener("${2:click}", (event) => {
+                |  ${0}
+                |});""".trimMargin()),
             SmartSnippet("clg", "Console log", "console.log(\${1:message});"),
         )
 

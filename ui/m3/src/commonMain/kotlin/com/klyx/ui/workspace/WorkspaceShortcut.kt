@@ -10,6 +10,7 @@ import androidx.compose.ui.input.key.key
 
 internal enum class WorkspaceShortcut(val title: String, private val defaultBinding: String = "", val edits: Boolean = false) {
     Palette("Command palette", "ctrl+shift+p"),
+    PreviewWebsite("Preview website", "ctrl+alt+p"),
     OpenFile("Open file", "ctrl+o"),
     OpenProject("Open project"),
     Settings("Open settings"),
