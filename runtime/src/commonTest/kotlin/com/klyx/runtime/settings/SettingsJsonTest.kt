@@ -1,6 +1,8 @@
 package com.klyx.runtime.settings
 
 import androidx.datastore.core.DataStore
+import io.github.lumkit.sweeteditor.WhitespaceRenderMode
+import io.github.lumkit.sweeteditor.WrapMode
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -14,6 +16,19 @@ class SettingsJsonTest : FunSpec({
 
         override suspend fun updateData(transform: suspend (Settings) -> Settings): Settings =
             transform(data.value).also { data.value = it }
+    }
+
+    test("editor settings survive JSON edits and preserve read-only mode") {
+        val store = SettingsStore(SettingsDataStore(storage()))
+        store.writeJson("""{"editor":{"word_wrap":true,"tab_size":2,"whitespace":"TRAILING"}}""")
+        val restored = SettingsStore(SettingsDataStore(storage()))
+        restored.writeJson(store.readJson())
+        val editor = restored.read().editor.toEditorSettings(readOnly = true)
+        editor.wrapMode shouldBe WrapMode.WORD_BREAK
+        editor.tabSize shouldBe 2
+        editor.renderWhitespace shouldBe WhitespaceRenderMode.TRAILING
+        editor.readOnly shouldBe true
+        editor.fontSizeSp shouldBe 14f
     }
 
     test("settings JSON uses the disk format and can be edited") {

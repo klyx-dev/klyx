@@ -14,7 +14,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.klyx.core.utils.actualUri
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.path
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -44,7 +44,7 @@ class DocumentTreeSourceTest {
     }
 
     @Test
-    fun usesProviderIdsForNestedOperations() = runBlocking {
+    fun usesProviderIdsForNestedOperations() = runTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val tree = DocumentsContract.buildTreeDocumentUri(authority, rootId)
         val grant = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or

@@ -32,7 +32,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlinx.io.RawSink
-import kotlinx.io.RawSource
 import kotlinx.io.buffered
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -57,13 +56,12 @@ private fun AtomicInt.getAndIncrement(): Int {
 }
 
 internal class JsonRpcConnection(
-    input: RawSource, // Read from client
+    private val readMessage: suspend () -> Message?,
     output: RawSink, // Write to client
     val client: LanguageClient,
     val json: Json,
     val scope: CoroutineScope
 ) {
-    private val reader = JsonRpcReader(input.buffered(), json)
     private val writer = JsonRpcWriter(output.buffered(), json)
 
     private val nextId = AtomicInt(0)
@@ -91,7 +89,7 @@ internal class JsonRpcConnection(
             try {
                 while (isActive && running) {
                     try {
-                        val message = reader.readMessage() ?: break
+                        val message = readMessage() ?: break
                         handleMessage(message)
                     } catch (_: CancellationException) {
                         break

@@ -24,12 +24,12 @@ import com.klyx.core.Disposable
 import com.klyx.core.resources.FontOption
 import com.klyx.editor.EditorStack
 import com.klyx.lsp.LspDocumentUtils
+import com.klyx.runtime.settings.EditorPreferences
 import com.klyx.runtime.workspace.Document
 import com.klyx.runtime.workspace.DocumentId
 import com.klyx.ui.Menu
 import com.klyx.ui.workspace.tab.EditorTab
 import com.klyx.ui.workspace.tab.EditorTabBar
-import io.github.lumkit.sweeteditor.EditorSettings
 import io.github.lumkit.sweeteditor.EditorTheme
 import io.github.lumkit.sweeteditor.SweetEditor
 import io.github.lumkit.sweeteditor.SweetEditorController
@@ -122,6 +122,9 @@ internal fun DocumentEditor(
     load: suspend (Document, SweetEditorController, () -> Unit) -> Unit,
     bind: (Document, SweetEditorController) -> Disposable,
     activate: (Document, SweetEditorController) -> Disposable,
+    panel: WorkspaceShortcut? = null,
+    dismissPanel: () -> Unit = {},
+    preferences: EditorPreferences = EditorPreferences(),
     fontFamily: FontFamily = FontOption.Default.family(),
     editorPopups: @Composable (SweetEditorController) -> Unit = {},
 ) {
@@ -158,19 +161,37 @@ internal fun DocumentEditor(
                 val binding = activate(document, controller)
                 onDispose(binding::dispose)
             }
-            LaunchedEffect(controller) { focus.requestFocus() }
+            LaunchedEffect(controller, panel) { if (panel == null) focus.requestFocus() }
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
-        SweetEditor(
-            controller = controller,
-            modifier = Modifier.fillMaxSize().focusRequester(focus),
-            settings = EditorSettings(readOnly = !selected || !loaded || readOnly),
-            theme = theme,
-        )
-        if (selected && loaded) {
-            editorPopups(controller)
+    Column(modifier = Modifier.fillMaxSize()) {
+        if (loaded && selected) {
+            when (panel) {
+                WorkspaceShortcut.Find, WorkspaceShortcut.Replace -> {
+                    FindBar(
+                        editor = controller,
+                        replace = panel == WorkspaceShortcut.Replace,
+                        readOnly = readOnly,
+                        onDismiss = dismissPanel
+                    )
+                }
+                WorkspaceShortcut.GoToLine -> GoToLineDialog(controller, dismissPanel)
+                else -> Unit
+            }
+        }
+
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            SweetEditor(
+                controller = controller,
+                modifier = Modifier.fillMaxSize().focusRequester(focus),
+                settings = preferences.toEditorSettings(readOnly = !selected || !loaded || readOnly),
+                theme = theme,
+            )
+
+            if (selected && loaded) {
+                editorPopups(controller)
+            }
         }
     }
 }

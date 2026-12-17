@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.klyx.runtime.settings.Settings
 import com.klyx.runtime.settings.SettingsStore
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -22,8 +21,9 @@ class SettingsViewModel(private val store: SettingsStore) : ViewModel() {
         viewModelScope.launch {
             try {
                 store.update(transform)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                if (e is CancellationException) ensureActive()
                 error.value = e.message ?: "Could not update settings."
             }
         }

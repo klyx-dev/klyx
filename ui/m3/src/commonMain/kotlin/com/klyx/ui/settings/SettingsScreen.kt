@@ -185,7 +185,7 @@ private fun SettingsHome(
     onSelect: (SettingsCategory) -> Unit,
     onBack: () -> Unit,
 ) {
-    val search = query.trim()
+    val search = query.trim().replace('_', ' ')
     val searching = search.isNotEmpty()
     val currentPages by rememberUpdatedState(pages)
     val selectCategory by rememberUpdatedState(onSelect)

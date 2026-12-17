@@ -47,6 +47,7 @@ kotlin {
         getByName("androidDeviceTest").dependencies {
             implementation(libs.androidx.testRunner)
             implementation(libs.junit)
+            implementation(libs.kotlinx.coroutines.test)
         }
 
         commonMain.dependencies {

@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalAtomicApi::class)
-
 package com.klyx.lsp.server.internal
 
 import com.klyx.lsp.CancelParams
@@ -8,6 +6,7 @@ import com.klyx.lsp.DefinitionParams
 import com.klyx.lsp.ErrorCodes
 import com.klyx.lsp.IntRequestId
 import com.klyx.lsp.LogMessageParams
+import com.klyx.lsp.Message
 import com.klyx.lsp.MessageActionItem
 import com.klyx.lsp.NotificationMessage
 import com.klyx.lsp.Position
@@ -35,31 +34,26 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.plus
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeout
 import kotlinx.io.Buffer
 import kotlinx.io.RawSink
-import kotlinx.io.RawSource
 import kotlinx.io.readTo
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
-import kotlin.concurrent.atomics.AtomicBoolean
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.time.Duration.Companion.milliseconds
 
 class JsonRpcConnectionTest : FunSpec({
 
@@ -74,11 +68,10 @@ class JsonRpcConnectionTest : FunSpec({
         val connection: JsonRpcConnection,
         val clientToServer: TestStream,
         val serverToClient: TestStream,
-        val scope: CoroutineScope,
-        val startJob: Job
+        val scope: CoroutineScope
     )
 
-    suspend fun createTestSetup(scope: CoroutineScope = CoroutineScope(Dispatchers.Default)): TestSetup {
+    fun createTestSetup(): TestSetup {
         val clientToServer = TestStream()
         val serverToClient = TestStream()
         val client = object : LanguageClient {
@@ -106,31 +99,24 @@ class JsonRpcConnectionTest : FunSpec({
                 TODO("Not yet implemented")
             }
         }
-        val scope = scope + SupervisorJob()
+        val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
         val connection = JsonRpcConnection(
-            input = clientToServer.asSource(),
+            readMessage = { clientToServer.readMessage(json) },
             output = serverToClient.asSink(),
             client = client,
             json = json,
             scope = scope
         )
 
-        val startJob = scope.launch {
-            connection.start()
-        }
-
-        delay(100) // Let connection start
-
-        return TestSetup(connection, clientToServer, serverToClient, scope, startJob)
+        connection.start()
+        return TestSetup(connection, clientToServer, serverToClient, scope)
     }
 
-    suspend fun TestSetup.cleanup() {
-        startJob.cancel()
+    fun TestSetup.cleanup() {
         scope.cancel()
         clientToServer.close()
         serverToClient.close()
-        delay(50)
     }
 
     test("references decodes locations from multiple files with exact cursor positions") {
@@ -154,7 +140,7 @@ class JsonRpcConnectionTest : FunSpec({
             val hits = pending.await().orEmpty()
             hits.map { it.uri } shouldBe listOf("file:///a.cpp", "file:///b.cpp")
             hits.last().range.start shouldBe Position(3, 8)
-            val request = setup.serverToClient.readAll()
+            val request = setup.serverToClient.readFrame()
             request shouldContain "textDocument/references"
             request shouldContain "\"includeDeclaration\":true"
         } finally {
@@ -197,22 +183,20 @@ class JsonRpcConnectionTest : FunSpec({
             params = buildJsonObject { put("data", "test") }
         )
 
-        val written = setup.serverToClient.readAll()
+        val written = setup.serverToClient.readFrame()
         written shouldContain "test/notification"
         written shouldContain "\"data\":\"test\""
 
-        //setup.cleanup()
+        setup.cleanup()
     }
 
     test("should handle incoming notification") {
         val setup = createTestSetup()
 
-        var handlerCalled = false
-        var receivedMethod = ""
+        val receivedMethod = CompletableDeferred<String>()
 
         setup.connection.handleServerNotification("test/notification") { _, notification ->
-            handlerCalled = true
-            receivedMethod = notification.method
+            receivedMethod.complete(notification.method)
         }
 
         val notification = NotificationMessage(
@@ -222,20 +206,15 @@ class JsonRpcConnectionTest : FunSpec({
         val notificationJson = json.encodeToString(notification)
         setup.clientToServer.writeMessage(notificationJson)
 
-        delay(100)
-        handlerCalled shouldBe true
-        receivedMethod shouldBe "test/notification"
+        withTimeout(5000.milliseconds) { receivedMethod.await() } shouldBe "test/notification"
 
-        //setup.cleanup()
+        setup.cleanup()
     }
 
     test("should handle incoming request and send response") {
         val setup = createTestSetup()
 
-        var handlerCalled = false
-
         setup.connection.handleServerRequest("test/request") { request ->
-            handlerCalled = true
             ResponseMessage(
                 id = request.id,
                 result = buildJsonObject { put("handled", true) },
@@ -251,21 +230,17 @@ class JsonRpcConnectionTest : FunSpec({
         val requestJson = json.encodeToString(request)
         setup.clientToServer.writeMessage(requestJson)
 
-        delay(100)
-
-        handlerCalled shouldBe true
-        val written = setup.serverToClient.readAll()
+        val written = setup.serverToClient.readFrame()
         written shouldContain "\"handled\":true"
 
-        //setup.cleanup()
+        setup.cleanup()
     }
 
     test("should send request and receive response") {
         val setup = createTestSetup()
 
-        // Simulate server responding
         val responseJob = setup.scope.launch {
-            delay(150)
+            val _ = setup.serverToClient.readFrame()
 
             val response = ResponseMessage(
                 id = IntRequestId(0),
@@ -286,7 +261,7 @@ class JsonRpcConnectionTest : FunSpec({
         result.error.shouldBeNull()
 
         responseJob.cancel()
-        //setup.cleanup()
+        setup.cleanup()
     }
 
     test("should return method not found for unknown request") {
@@ -300,26 +275,26 @@ class JsonRpcConnectionTest : FunSpec({
         val requestJson = json.encodeToString(request)
         setup.clientToServer.writeMessage(requestJson)
 
-        delay(300)
-
-        val written = setup.serverToClient.readAll()
+        val written = setup.serverToClient.readFrame()
         written shouldContain "Method not found"
         written shouldContain "unknown/method"
 
-        //setup.cleanup()
+        setup.cleanup()
     }
 
     test("should handle request cancellation") {
         val setup = createTestSetup()
 
-        var jobCancelled = false
+        val jobCancelled = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
 
         setup.connection.handleServerRequest("slow/method") { request ->
             try {
-                delay(5000)
+                started.complete(Unit)
+                delay(5000.milliseconds)
                 ResponseMessage(request.id, buildJsonObject { put("done", true) }, null)
             } catch (e: CancellationException) {
-                jobCancelled = true
+                jobCancelled.complete(Unit)
                 throw e
             }
         }
@@ -332,7 +307,7 @@ class JsonRpcConnectionTest : FunSpec({
         val requestJson = json.encodeToString(request)
         setup.clientToServer.writeMessage(requestJson)
 
-        delay(150)
+        withTimeout(5000.milliseconds) { started.await() }
 
         val cancelNotification = NotificationMessage(
             method = "$/cancelRequest",
@@ -341,18 +316,16 @@ class JsonRpcConnectionTest : FunSpec({
         val cancelJson = json.encodeToString(cancelNotification)
         setup.clientToServer.writeMessage(cancelJson)
 
-        delay(300)
+        withTimeout(5000.milliseconds) { jobCancelled.await() }
 
-        jobCancelled shouldBe true
-
-        //setup.cleanup()
+        setup.cleanup()
     }
 
     test("should handle response error") {
         val setup = createTestSetup()
 
         val responseJob = setup.scope.launch {
-            delay(150)
+            val _ = setup.serverToClient.readFrame()
 
             val response = ResponseMessage(
                 id = IntRequestId(0),
@@ -374,7 +347,7 @@ class JsonRpcConnectionTest : FunSpec({
         exception.message shouldContain "Something went wrong"
 
         responseJob.cancel()
-        //setup.cleanup()
+        setup.cleanup()
     }
 
     test("should auto-increment request IDs") {
@@ -382,7 +355,7 @@ class JsonRpcConnectionTest : FunSpec({
 
         val responseJob = setup.scope.launch {
             repeat(3) { i ->
-                delay(200)
+                val _ = setup.serverToClient.readFrame()
 
                 val response = ResponseMessage(
                     id = IntRequestId(i),
@@ -405,7 +378,7 @@ class JsonRpcConnectionTest : FunSpec({
         results[2].id shouldBe IntRequestId(2)
 
         responseJob.cancel()
-        //setup.cleanup()
+        setup.cleanup()
     }
 
     test("should handle handler errors gracefully") {
@@ -423,20 +396,18 @@ class JsonRpcConnectionTest : FunSpec({
         val requestJson = json.encodeToString(request)
         setup.clientToServer.writeMessage(requestJson)
 
-        delay(300)
-
-        val written = setup.serverToClient.readAll()
+        val written = setup.serverToClient.readFrame()
         written shouldContain "Internal error"
         written shouldContain "Handler error"
 
-        //setup.cleanup()
+        setup.cleanup()
     }
 
     test("should decode typed response") {
         val setup = createTestSetup()
 
         val responseJob = setup.scope.launch {
-            delay(150)
+            val _ = setup.serverToClient.readFrame()
 
             val response = ResponseMessage(
                 id = IntRequestId(0),
@@ -456,66 +427,26 @@ class JsonRpcConnectionTest : FunSpec({
         result.toString() shouldContain "\"value\":42"
 
         responseJob.cancel()
-        //setup.cleanup()
+        setup.cleanup()
     }
 })
 
-class TestStream {
+private class TestStream {
     private val channel = Channel<ByteArray>(Channel.UNLIMITED)
-    private val closed = AtomicBoolean(false)
-    private val lock = Mutex()
-    private val buffer = Buffer()
 
     fun writeMessage(message: String) {
-        if (closed.load()) return
-
         val content = message.encodeToByteArray()
         val header = "$CONTENT_LEN_HEADER${content.size}$HEADER_DELIMITER".encodeToByteArray()
         channel.trySend(header + content)
     }
 
     fun close() {
-        closed.store(true)
         channel.close()
     }
 
-    fun asSource(): RawSource = object : RawSource {
-        override fun readAtMostTo(sink: Buffer, byteCount: Long): Long {
-            if (closed.load() && buffer.size == 0L) {
-                val result = channel.tryReceive()
-                if (result.isFailure) return -1
-                buffer.write(result.getOrNull() ?: return -1)
-            }
-
-            // Try to get data from channel if buffer is empty
-            if (buffer.size == 0L) {
-                val result = channel.tryReceive()
-                if (result.isSuccess) {
-                    result.getOrNull()?.let { buffer.write(it) }
-                } else if (closed.load()) {
-                    return -1
-                } else {
-                    // Block until data arrives instead of timing out: returning 0 here
-                    // makes the reader busy-spin and starves parallel tests.
-                    runBlocking {
-                        channel.receiveCatching().getOrNull()?.let { buffer.write(it) }
-                    }
-                }
-            }
-
-            if (buffer.size == 0L) {
-                return if (closed.load()) -1 else 0
-            }
-
-            val toRead = minOf(buffer.size, byteCount)
-            val _ = buffer.readAtMostTo(sink, toRead)
-            return toRead
-        }
-
-        override fun close() {
-            closed.store(true)
-            channel.close()
-        }
+    suspend fun readMessage(json: Json): Message? {
+        val frame = channel.receiveCatching().getOrNull() ?: return null
+        return JsonRpcReader(Buffer().apply { write(frame) }, json).readMessage()
     }
 
     fun asSink(): RawSink = object : RawSink {
@@ -535,27 +466,11 @@ class TestStream {
 
         override fun close() {
             flush()
-            closed.store(true)
             channel.close()
         }
     }
 
-    suspend fun readAll(): String {
-        val result = StringBuilder()
-
-        lock.withLock {
-            if (buffer.size > 0) {
-                val bytes = ByteArray(buffer.size.toInt())
-                buffer.readTo(bytes)
-                result.append(bytes.decodeToString())
-            }
-        }
-
-        while (true) {
-            val data = channel.tryReceive().getOrNull() ?: break
-            result.append(data.decodeToString())
-        }
-
-        return result.toString()
+    suspend fun readFrame(): String = withTimeout(5000.milliseconds) {
+        channel.receive().decodeToString()
     }
 }

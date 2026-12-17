@@ -21,7 +21,7 @@ class SettingsStore(storage: SettingsDataStore) {
         store.data.stateIn(
             scope = App.global.backgroundScope,
             initialValue = Settings(),
-            started = SharingStarted.WhileSubscribed(5000)
+            started = SharingStarted.Eagerly
         )
     }
 

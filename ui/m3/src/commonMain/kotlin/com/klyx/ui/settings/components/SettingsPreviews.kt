@@ -15,6 +15,7 @@ import com.klyx.runtime.settings.Settings
 
 @Composable
 internal fun EditorFontPreview(s: Settings) {
+    val editor = s.editor.toEditorSettings(readOnly = true)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -25,7 +26,9 @@ internal fun EditorFontPreview(s: Settings) {
         Text(
             text = "fun main() {\n    println(\"Hello, Klyx!\")\n}",
             modifier = Modifier.padding(12.dp),
-            fontFamily = FontOption.fromId(s.fontName).family(), fontSize = 14.sp, lineHeight = 21.sp
+            fontFamily = FontOption.fromId(s.fontName).family(),
+            fontSize = editor.fontSizeSp.sp,
+            lineHeight = (editor.fontSizeSp * editor.lineSpacingMult).sp
         )
     }
 }

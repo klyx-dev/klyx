@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Dns
-import androidx.compose.material.icons.outlined.Feedback
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.FormatAlignLeft
 import androidx.compose.material.icons.outlined.MenuBook
@@ -54,6 +53,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.klyx.core.resources.FontOption
 import com.klyx.core.resources.Strings
 import com.klyx.resources.more
 import com.klyx.ui.Menu
@@ -69,17 +69,72 @@ import org.koin.compose.viewmodel.koinViewModel
 fun WorkspaceScreen() {
     val vm = koinViewModel<WorkspaceViewModel>()
     val navigator = LocalNavigator.current
+    val focusManager = LocalFocusManager.current
     val settingsOpen = navigator.backStack.lastOrNull() == Settings
 
-    val editorFont by vm.editorFont.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val canUndo by vm.canUndo.collectAsStateWithLifecycle()
     val canRedo by vm.canRedo.collectAsStateWithLifecycle()
-    val editorFontFamily = editorFont.family()
+    val editorFontFamily = FontOption.fromId(settings.fontName).family()
     val state by vm.editorState.collectAsStateWithLifecycle()
     val error by vm.editorError.collectAsStateWithLifecycle()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val activeDocument = state.documents.firstOrNull { it.id == state.selectedId }
+
+    val readOnly = activeDocument?.let(vm::isReadOnly) == true
+    var panel by remember(state.selectedId) { mutableStateOf<WorkspaceShortcut?>(null) }
+
+    fun available(command: WorkspaceShortcut) = command.available(activeDocument != null, readOnly)
+
+    fun execute(command: WorkspaceShortcut) {
+        if (!available(command)) return
+        panel = null
+        val editor = activeDocument?.let { vm.activeEditor(it.id) }
+        when (command) {
+            WorkspaceShortcut.Palette, WorkspaceShortcut.Find,
+            WorkspaceShortcut.Replace, WorkspaceShortcut.GoToLine -> panel = command
+            WorkspaceShortcut.OpenFile -> vm.openFilePicker()
+            WorkspaceShortcut.OpenProject -> vm.openProjectPicker()
+            WorkspaceShortcut.Settings -> {
+                focusManager.clearFocus()
+                navigator.navigate(Settings)
+            }
+            WorkspaceShortcut.Next, WorkspaceShortcut.Previous -> {
+                val tabs = state.visibleDocuments
+                val index = tabs.indexOfFirst { it.id == state.selectedId }
+                val step = if (command == WorkspaceShortcut.Next) 1 else -1
+                if (index >= 0) vm.selectDocument(tabs[(index + step).mod(tabs.size)].id)
+            }
+            WorkspaceShortcut.TogglePin -> activeDocument?.let {
+                if (it.id in state.pinned) vm.unpinDocument(it.id) else vm.pinDocument(it.id)
+            }
+            WorkspaceShortcut.CloseTab -> activeDocument?.let { vm.closeDocument(it.id) }
+            WorkspaceShortcut.ToggleWrap -> vm.toggleWordWrap()
+            WorkspaceShortcut.MoveUp -> editor?.moveLineUp()
+            WorkspaceShortcut.MoveDown -> editor?.moveLineDown()
+            WorkspaceShortcut.CopyUp -> editor?.copyLineUp()
+            WorkspaceShortcut.CopyDown -> editor?.copyLineDown()
+            WorkspaceShortcut.DeleteLine -> editor?.deleteLine()
+            WorkspaceShortcut.InsertAbove -> editor?.insertLineAbove()
+            WorkspaceShortcut.InsertBelow -> editor?.insertLineBelow()
+            WorkspaceShortcut.FoldAll -> editor?.foldAll()
+            WorkspaceShortcut.UnfoldAll -> editor?.unfoldAll()
+            WorkspaceShortcut.Save -> vm.saveActive()
+            WorkspaceShortcut.SaveAll -> vm.saveAll()
+            WorkspaceShortcut.Format -> vm.formatDocument()
+            WorkspaceShortcut.ShowDocumentation -> vm.showHoverDocumentation()
+            WorkspaceShortcut.RestartServer -> vm.restartLanguageServer()
+        }
+    }
+
+    if (panel == WorkspaceShortcut.Palette) {
+        CommandPalette(
+            commands = WorkspaceShortcut.entries.filter { it != WorkspaceShortcut.Palette && available(it) },
+            bindings = settings.keybindings,
+            onSelect = ::execute,
+            onDismiss = { panel = null },
+        )
+    }
 
     FileTreeDrawer(drawerState = drawerState, onOpenFile = vm::openFile) {
         val haptics = LocalHapticFeedback.current
@@ -90,7 +145,7 @@ fun WorkspaceScreen() {
             bottomBar = {
                 WorkspaceStatusBar(
                     document = activeDocument,
-                    readOnly = activeDocument?.let(vm::isReadOnly) == true,
+                    readOnly = readOnly,
                 )
             },
             topBar = {
@@ -111,7 +166,7 @@ fun WorkspaceScreen() {
                     },
                     actions = {
                         if (settings.showUndoRedoButtons) {
-                            val editable = activeDocument?.let { !vm.isReadOnly(it) } == true
+                            val editable = activeDocument != null && !readOnly
                             IconButton(onClick = vm::undo, enabled = editable && canUndo) {
                                 Icon(Icons.Outlined.Undo, "Undo")
                             }
@@ -129,13 +184,8 @@ fun WorkspaceScreen() {
                             canSaveAll = state.dirty.isNotEmpty(),
                             hasActiveDocument = state.selectedId != null,
                             shortcuts = settings.keybindings,
-                            onOpenProject = vm::openProjectPicker,
-                            onOpenFile = vm::openFilePicker,
-                            onSave = vm::saveActive,
-                            onSaveAll = vm::saveAll,
-                            onFormat = vm::formatDocument,
-                            onRestartLanguageServer = vm::restartLanguageServer,
-                            onShowHoverDocumentation = vm::showHoverDocumentation,
+                            canFormat = available(WorkspaceShortcut.Format),
+                            execute = ::execute,
                         )
                     }
                 )
@@ -154,21 +204,20 @@ fun WorkspaceScreen() {
                     .consumeWindowInsets(innerPadding)
                     .onPreviewKeyEvent { event ->
                         val shortcut = event.workspaceShortcut(settings.keybindings) ?: return@onPreviewKeyEvent false
-                        if (event.type == KeyEventType.KeyDown) {
-                            when (shortcut) {
-                                WorkspaceShortcut.Save -> if (activeDocument != null) vm.saveActive()
-                                WorkspaceShortcut.SaveAll -> vm.saveAll()
-                                WorkspaceShortcut.Format -> if (activeDocument != null) vm.formatDocument()
-                                WorkspaceShortcut.ShowDocumentation -> if (activeDocument != null) vm.showHoverDocumentation()
-                                WorkspaceShortcut.RestartServer -> if (activeDocument != null) vm.restartLanguageServer()
-                            }
+                        if (panel != null && shortcut.edits && shortcut != WorkspaceShortcut.Replace) {
+                            return@onPreviewKeyEvent false
                         }
+                        if (settingsOpen || !available(shortcut)) return@onPreviewKeyEvent false
+                        if (event.type == KeyEventType.KeyDown) execute(shortcut)
                         true
                     },
             ) { document, selected ->
                 val readOnly = remember(document) { vm.isReadOnly(document) }
                 DocumentEditor(
                     fontFamily = editorFontFamily,
+                    panel = panel.takeIf { selected },
+                    dismissPanel = { panel = null },
+                    preferences = settings.editor,
                     document = document,
                     selected = selected,
                     readOnly = readOnly,
@@ -217,26 +266,23 @@ private fun MoreOptions(
     canSaveAll: Boolean,
     hasActiveDocument: Boolean,
     shortcuts: Map<String, String>,
-    onOpenProject: () -> Unit,
-    onOpenFile: () -> Unit,
-    onSave: () -> Unit,
-    onSaveAll: () -> Unit,
-    onFormat: () -> Unit,
-    onRestartLanguageServer: () -> Unit,
-    onShowHoverDocumentation: () -> Unit,
+    canFormat: Boolean,
+    execute: (WorkspaceShortcut) -> Unit,
 ) {
-    val navigator = LocalNavigator.current
-    val focusManager = LocalFocusManager.current
-
     Menu(
         expanded = show,
         onDismissRequest = onDismissRequest,
     ) {
         group {
+            item(
+                "Command Palette…",
+                shortcut = WorkspaceShortcut.Palette.menuLabel(shortcuts),
+                onClick = { execute(WorkspaceShortcut.Palette) },
+            )
             submenu("Open", icon = Icons.Outlined.FolderOpen) {
                 group {
-                    item("Project…", onClick = onOpenProject)
-                    item("File…", onClick = onOpenFile)
+                    item("Project…", onClick = { execute(WorkspaceShortcut.OpenProject) })
+                    item("File…", onClick = { execute(WorkspaceShortcut.OpenFile) })
                 }
             }
 
@@ -245,7 +291,7 @@ private fun MoreOptions(
                 icon = Icons.Outlined.Save,
                 shortcut = WorkspaceShortcut.Save.menuLabel(shortcuts),
                 enabled = canSave,
-                onClick = onSave,
+                onClick = { execute(WorkspaceShortcut.Save) },
             )
 
             item(
@@ -253,7 +299,7 @@ private fun MoreOptions(
                 icon = Icons.Outlined.SaveAs,
                 shortcut = WorkspaceShortcut.SaveAll.menuLabel(shortcuts),
                 enabled = canSaveAll,
-                onClick = onSaveAll,
+                onClick = { execute(WorkspaceShortcut.SaveAll) },
             )
         }
 
@@ -262,8 +308,8 @@ private fun MoreOptions(
                 "Format Document",
                 icon = Icons.Outlined.FormatAlignLeft,
                 shortcut = WorkspaceShortcut.Format.menuLabel(shortcuts),
-                enabled = hasActiveDocument,
-                onClick = onFormat,
+                enabled = canFormat,
+                onClick = { execute(WorkspaceShortcut.Format) },
             )
 
             submenu(
@@ -276,31 +322,26 @@ private fun MoreOptions(
                         "Show Documentation",
                         icon = Icons.Outlined.MenuBook,
                         shortcut = WorkspaceShortcut.ShowDocumentation.menuLabel(shortcuts),
-                        onClick = onShowHoverDocumentation,
+                        onClick = { execute(WorkspaceShortcut.ShowDocumentation) },
                     )
 
                     item(
                         "Restart Server",
                         icon = Icons.Outlined.Refresh,
                         shortcut = WorkspaceShortcut.RestartServer.menuLabel(shortcuts),
-                        onClick = onRestartLanguageServer,
+                        onClick = { execute(WorkspaceShortcut.RestartServer) },
                     )
                 }
             }
         }
 
         group {
-            item("Settings", Icons.Outlined.Settings) {
-                focusManager.clearFocus()
-                navigator.navigate(Settings)
-            }
-
-            item("Send Feedback", Icons.Outlined.Feedback, enabled = false) {}
+            item("Settings", Icons.Outlined.Settings) { execute(WorkspaceShortcut.Settings) }
         }
     }
 }
 
-private fun WorkspaceShortcut.menuLabel(overrides: Map<String, String>): String? =
+internal fun WorkspaceShortcut.menuLabel(overrides: Map<String, String>): String? =
     binding(overrides).takeIf { it.isNotEmpty() }?.split('+')?.joinToString("+") { part ->
         part.replaceFirstChar { it.uppercase() }
     }

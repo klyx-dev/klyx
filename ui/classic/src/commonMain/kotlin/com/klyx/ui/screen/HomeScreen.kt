@@ -99,6 +99,7 @@ import com.klyx.runtime.action.SaveAllDocuments
 import com.klyx.runtime.action.SplitEditor
 import com.klyx.editor.EditorStack
 import com.klyx.runtime.editor.EditorStore
+import com.klyx.runtime.settings.EditorPreferences
 import com.klyx.runtime.settings.SettingsStore
 import com.klyx.runtime.workspace.Document
 import com.klyx.runtime.workspace.DocumentLocation
@@ -167,7 +168,6 @@ import com.klyx.ui.theme.textSecondary
 import com.klyx.ui.theme.typography
 import com.klyx.ui.theme.warning
 import io.github.lumkit.sweeteditor.EditorActionSource
-import io.github.lumkit.sweeteditor.EditorSettings
 import io.github.lumkit.sweeteditor.EditorTheme
 import io.github.lumkit.sweeteditor.SweetEditor
 import io.github.lumkit.sweeteditor.TextChangeKind
@@ -833,6 +833,7 @@ private fun EditorPane(
             modifier = Modifier.fillMaxSize(),
         ) { document, active ->
             EditorDocument(
+                preferences = settings.editor,
                 document = document,
                 active = active,
                 focused = focused,
@@ -853,6 +854,7 @@ private fun EditorPane(
 
 @Composable
 private fun EditorDocument(
+    preferences: EditorPreferences,
     document: Document,
     active: Boolean,
     focused: Boolean,
@@ -869,9 +871,7 @@ private fun EditorDocument(
     val persistence: DocumentPersistence = koinInject()
     val readOnly = persistence.isReadOnly(document)
 
-    val settings = remember(active, loaded, readOnly) {
-        EditorSettings(readOnly = readOnly || !active || !loaded)
-    }
+    val settings = preferences.toEditorSettings(readOnly = readOnly || !active || !loaded)
     val theme = editorTheme()
 
     val highlight = remember(document) {
@@ -1399,6 +1399,7 @@ private fun ExplorerPanel(
     val icons = rememberFileTreeIcons()
     val workspace: Workspace = koinInject()
     val treeScope = rememberCoroutineScope()
+    val settings by koinInject<SettingsStore>().settings.collectAsState()
 
     val allProjects by workspace.projects.collectAsState()
     val activeProjectId by workspace.activeProjectId.collectAsState()
@@ -1574,7 +1575,7 @@ private fun ExplorerPanel(
                     .fillMaxSize()
                     .weight(1f),
                 onFileClick = { visible ->
-                    if (!visible.node.isDirectory) openFile(visible.node, preview = true)
+                    if (!visible.node.isDirectory) openFile(visible.node, preview = settings.previewTabs)
                 },
                 onDoubleClick = { visible ->
                     if (!visible.node.isDirectory) openFile(visible.node, preview = false)

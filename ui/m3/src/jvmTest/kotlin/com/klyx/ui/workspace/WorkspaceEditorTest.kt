@@ -29,6 +29,7 @@ import androidx.navigationevent.NavigationEvent
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.klyx.core.Disposable
 import com.klyx.core.resources.FontOption
+import com.klyx.runtime.settings.EditorPreferences
 import com.klyx.runtime.workspace.Document
 import com.klyx.runtime.workspace.DocumentId
 import com.klyx.runtime.workspace.DocumentLocation
@@ -98,6 +99,19 @@ class WorkspaceEditorTest : FunSpec({
         normalizeWorkspaceShortcut("F8") shouldBe "f8"
     }
 
+    test("editor shortcuts respect read-only mode and existing custom bindings") {
+        val up = KeyEvent(Key.DirectionUp, KeyEventType.KeyDown, isAltPressed = true)
+        up.workspaceShortcut(emptyMap()) shouldBe WorkspaceShortcut.MoveUp
+        up.workspaceShortcut(mapOf("Save" to "alt+up")) shouldBe WorkspaceShortcut.Save
+        normalizeWorkspaceShortcut("up") shouldBe null
+        WorkspaceShortcut.Replace.available(hasDocument = true, readOnly = true) shouldBe false
+        WorkspaceShortcut.Find.available(hasDocument = true, readOnly = true) shouldBe true
+        WorkspaceShortcut.DeleteLine.available(hasDocument = false, readOnly = false) shouldBe false
+        val defaults = WorkspaceShortcut.entries.map { it.binding(emptyMap()) }.filter { it.isNotEmpty() }
+        defaults.distinct() shouldBe defaults
+        defaults.map(::normalizeWorkspaceShortcut) shouldBe defaults
+    }
+
     test("predictive back from settings and switching tabs preserve native editor state") {
         withContext(Executor(EventQueue::invokeLater).asCoroutineDispatcher()) {
             fun document(name: String) =
@@ -106,16 +120,20 @@ class WorkspaceEditorTest : FunSpec({
             val first = document("first.kt")
             val second = document("second.kt")
             var state by mutableStateOf(WorkspaceEditorState(persistentListOf(first, second), first.id))
+            var preferences by mutableStateOf(EditorPreferences())
             val navigator = Navigator(mutableStateListOf<Screen>(Workspaces))
             val backInput = DirectNavigationEventInput()
-            var settingsOpen = false
             val bound = mutableMapOf<DocumentId, SweetEditorController>()
-            var active: DocumentId? = null
             val text = (1..200).joinToString("\n") { "val line$it = 42" }
-            lateinit var expectedFont: FontFamily
+            val sceneState = object {
+                var settingsOpen = false
+                var active: DocumentId? = null
+                lateinit var expectedFont: FontFamily
+                var frameTime = 0L
+            }
 
             ImageComposeScene(640, 360) {
-                expectedFont = FontOption.Default.family()
+                sceneState.expectedFont = FontOption.Default.family()
                 val dispatcher = checkNotNull(LocalNavigationEventDispatcherOwner.current).navigationEventDispatcher
                 DisposableEffect(dispatcher) {
                     dispatcher.addInput(backInput)
@@ -138,6 +156,7 @@ class WorkspaceEditorTest : FunSpec({
                                 onKeepOpen = {},
                             ) { doc, selected ->
                                 DocumentEditor(
+                                    preferences = preferences,
                                     document = doc,
                                     selected = selected,
                                     readOnly = false,
@@ -152,16 +171,16 @@ class WorkspaceEditorTest : FunSpec({
                                         Disposable { bound.remove(entry.id) }
                                     },
                                     activate = { entry, _ ->
-                                        active = entry.id
-                                        Disposable { if (active == entry.id) active = null }
+                                        sceneState.active = entry.id
+                                        Disposable { if (sceneState.active == entry.id) sceneState.active = null }
                                     },
                                 )
                             }
                         }
                         entry<Settings> {
                             DisposableEffect(Unit) {
-                                settingsOpen = true
-                                onDispose { settingsOpen = false }
+                                sceneState.settingsOpen = true
+                                onDispose { sceneState.settingsOpen = false }
                             }
                             SettingsContent(
                                 state = AppSettings(),
@@ -172,22 +191,26 @@ class WorkspaceEditorTest : FunSpec({
                     },
                 )
             }.use { scene ->
-                var frameTime = 0L
                 fun draw() {
                     repeat(5) {
-                        frameTime += 100_000_000
-                        scene.render(frameTime).close()
+                        sceneState.frameTime += 100_000_000
+                        scene.render(sceneState.frameTime).close()
                     }
                 }
                 draw()
                 val controller = bound.getValue(first.id)
-                controller.getTheme().fontFamily shouldBe expectedFont
+                controller.getTheme().fontFamily shouldBe sceneState.expectedFont
                 if (supportsEditorHighlighting) {
                     // The native binding loads the Kotlin grammar asynchronously on a graphical JVM.
                     withTimeout(10.seconds) {
                         while (!scene.hasBlueKeyword()) delay(16.milliseconds)
                     }
                 }
+                preferences = preferences.copy(tabSize = 2, insertSpaces = false)
+                draw()
+                controller.getSettings().tabSize shouldBe 2
+                controller.getSettings().insertSpaces shouldBe false
+                controller.getDocument().text shouldBe text
                 controller.insertText(text = "edit")
                 controller.setSelection(TextPosition(20, 1), TextPosition(20, 4))
                 controller.setScroll(0f, 300f)
@@ -199,7 +222,7 @@ class WorkspaceEditorTest : FunSpec({
 
                 navigator.navigate(Settings)
                 draw()
-                settingsOpen shouldBe true
+                sceneState.settingsOpen shouldBe true
                 bound[first.id] shouldBe controller
 
                 fun semantics() = scene.semanticsOwners.flatMap { it.getAllSemanticsNodes(mergingEnabled = true) }
@@ -218,7 +241,7 @@ class WorkspaceEditorTest : FunSpec({
                 hasText("Search results") shouldBe true
                 backInput.backCompleted()
                 draw()
-                settingsOpen shouldBe true
+                sceneState.settingsOpen shouldBe true
                 hasText("Search results") shouldBe false
 
                 val general = semantics().single {
@@ -227,8 +250,8 @@ class WorkspaceEditorTest : FunSpec({
                 requireNotNull(general[SemanticsActions.OnClick].action).invoke() shouldBe true
                 fun verifyOpaqueSettingsTransition() {
                     repeat(8) {
-                        frameTime += 30_000_000
-                        scene.render(frameTime).use { image ->
+                        sceneState.frameTime += 30_000_000
+                        scene.render(sceneState.frameTime).use { image ->
                             val pixel = IntArray(1)
                             image.toComposeImageBitmap().readPixels(
                                 pixel,
@@ -247,27 +270,27 @@ class WorkspaceEditorTest : FunSpec({
                 backInput.backCompleted()
                 verifyOpaqueSettingsTransition()
                 draw()
-                settingsOpen shouldBe true
+                sceneState.settingsOpen shouldBe true
                 hasText("Restore previous session") shouldBe false
 
                 fun previewBack() {
                     backInput.backStarted(NavigationEvent(swipeEdge = NavigationEvent.EDGE_LEFT))
                     backInput.backProgressed(NavigationEvent(swipeEdge = NavigationEvent.EDGE_LEFT, progress = 0.5f))
                     draw()
-                    settingsOpen shouldBe true
+                    sceneState.settingsOpen shouldBe true
                     bound[first.id] shouldBe controller
                 }
 
                 previewBack()
                 backInput.backCancelled()
                 draw()
-                settingsOpen shouldBe true
+                sceneState.settingsOpen shouldBe true
                 bound[first.id] shouldBe controller
 
                 previewBack()
                 backInput.backCompleted()
                 draw()
-                settingsOpen shouldBe false
+                sceneState.settingsOpen shouldBe false
                 bound[first.id] shouldBe controller
                 controller.getCursorPosition() shouldBe cursor
                 controller.getSelection() shouldBe selection
@@ -275,10 +298,10 @@ class WorkspaceEditorTest : FunSpec({
 
                 state = state.copy(selectedId = second.id)
                 draw()
-                active shouldBe second.id
+                sceneState.active shouldBe second.id
                 state = state.copy(selectedId = first.id)
                 draw()
-                active shouldBe first.id
+                sceneState.active shouldBe first.id
                 bound[first.id] shouldBe controller
                 controller.getCursorPosition() shouldBe cursor
                 controller.getSelection() shouldBe selection

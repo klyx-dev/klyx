@@ -90,10 +90,8 @@ class DirtyDocumentsTest : FunSpec({
         val id = open(workspace)
         workspace.initializeBuffer(id, "original")
         workspace.updateBuffer(id, "edited")
-        var exited = false
-        workspace.requestClose(workspace.documents.value.keys) { exited = true }
+        workspace.requestClose(workspace.documents.value.keys) { error("Unexpected exit") }
         workspace.cancelClose()
-        exited shouldBe false
         workspace.isDirty(id) shouldBe true
     }
 })

@@ -70,7 +70,7 @@ class DocumentPersistence(
             workspace.updateBuffer(document.id, controller.getDocument().text)
             pendingSaves.remove(controller)?.cancel()
             pendingSaves[controller] = scope.launch {
-                delay(500.milliseconds)
+                delay(settings.settings.value.autoSaveDelayMs.coerceIn(100, 10000).milliseconds)
                 if (
                     settings.settings.value.autoSave &&
                     workspace.pendingClose.value == null &&

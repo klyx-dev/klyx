@@ -8,12 +8,38 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 
-internal enum class WorkspaceShortcut(val title: String, private val defaultBinding: String = "") {
+internal enum class WorkspaceShortcut(val title: String, private val defaultBinding: String = "", val edits: Boolean = false) {
+    Palette("Command palette", "ctrl+shift+p"),
+    OpenFile("Open file", "ctrl+o"),
+    OpenProject("Open project"),
+    Settings("Open settings"),
+    Next("Next tab", "ctrl+tab"),
+    Previous("Previous tab", "ctrl+shift+tab"),
+    TogglePin("Pin or unpin active tab"),
+    CloseTab("Close active tab", "ctrl+w"),
+    ToggleWrap("Toggle word wrap", "alt+z"),
+    Find("Find", "ctrl+f"),
+    Replace("Find and replace", "ctrl+h", edits = true),
+    GoToLine("Go to line", "ctrl+g"),
+    MoveUp("Move line up", "alt+up", edits = true),
+    MoveDown("Move line down", "alt+down", edits = true),
+    CopyUp("Copy line up", "alt+shift+up", edits = true),
+    CopyDown("Copy line down", "alt+shift+down", edits = true),
+    DeleteLine("Delete line", "ctrl+shift+k", edits = true),
+    InsertAbove("Insert line above", "ctrl+shift+enter", edits = true),
+    InsertBelow("Insert line below", "ctrl+enter", edits = true),
+    FoldAll("Fold all"),
+    UnfoldAll("Unfold all"),
     Save("Save file", "ctrl+s"),
     SaveAll("Save all files", "ctrl+shift+s"),
-    Format("Format document"),
+    Format("Format document", "alt+shift+f", edits = true),
     ShowDocumentation("Show documentation"),
     RestartServer("Restart language server");
+
+    fun available(hasDocument: Boolean, readOnly: Boolean): Boolean = when (this) {
+        Palette, OpenFile, OpenProject, Settings, ToggleWrap, SaveAll -> true
+        else -> hasDocument && !(readOnly && edits)
+    }
 
     fun binding(overrides: Map<String, String>): String {
         return overrides[name]?.let(::normalizeWorkspaceShortcut) ?: defaultBinding
@@ -21,6 +47,10 @@ internal enum class WorkspaceShortcut(val title: String, private val defaultBind
 }
 
 private val shortcutKeys = buildMap {
+    put(Key.DirectionUp, "up")
+    put(Key.DirectionDown, "down")
+    put(Key.Tab, "tab")
+    put(Key.Enter, "enter")
     val letters = listOf(
         Key.A, Key.B, Key.C, Key.D, Key.E, Key.F, Key.G, Key.H, Key.I, Key.J, Key.K, Key.L, Key.M,
         Key.N, Key.O, Key.P, Key.Q, Key.R, Key.S, Key.T, Key.U, Key.V, Key.W, Key.X, Key.Y, Key.Z,
@@ -48,7 +78,8 @@ internal fun normalizeWorkspaceShortcut(input: String): String? {
         modifiers.distinct().size != modifiers.size
     ) return null
 
-    if (key.length == 1 && "ctrl" !in modifiers && "alt" !in modifiers) return null
+    val functionKey = key.length > 1 && key.startsWith('f')
+    if (!functionKey && "ctrl" !in modifiers && "alt" !in modifiers) return null
 
     return (shortcutModifiers.filter { it in modifiers } + key).joinToString("+")
 }
@@ -61,5 +92,6 @@ internal fun KeyEvent.workspaceShortcut(overrides: Map<String, String>): Workspa
         if (isShiftPressed) add("shift")
         add(keyName)
     }.joinToString("+")
-    return WorkspaceShortcut.entries.firstOrNull { it.binding(overrides) == binding }
+    return WorkspaceShortcut.entries.firstOrNull { it.name in overrides && it.binding(overrides) == binding }
+        ?: WorkspaceShortcut.entries.firstOrNull { it.binding(overrides) == binding }
 }

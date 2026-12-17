@@ -15,6 +15,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.plus
 import kotlinx.io.RawSink
 import kotlinx.io.RawSource
+import kotlinx.io.buffered
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlin.concurrent.atomics.AtomicBoolean
@@ -34,7 +35,8 @@ internal fun LanguageServerImpl(
     }
 
     val scope = scope + SupervisorJob()
-    val connection = JsonRpcConnection(stdout, stdin, client, json, scope)
+    val reader = JsonRpcReader(stdout.buffered(), json)
+    val connection = JsonRpcConnection(reader::readMessage, stdin, client, json, scope)
     return LanguageServerImpl(connection, json)
 }
 

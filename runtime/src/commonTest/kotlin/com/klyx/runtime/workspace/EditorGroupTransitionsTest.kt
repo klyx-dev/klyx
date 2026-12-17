@@ -73,12 +73,11 @@ class EditorGroupTransitionsTest : FunSpec({
         w.openDocument(group, c, preview = false)
         w.activateDocument(group, b)
         w.closeDocument(group, b)
-        var current = w.editorGroups.value.single()
+        val current = w.editorGroups.value.single()
         current.documents.map { tab -> tab.documentId } shouldBe listOf(a, c)
         current.activeDocumentId shouldBe c
         w.closeDocument(group, c)
-        current = w.editorGroups.value.single()
-        current.activeDocumentId shouldBe a
+        w.editorGroups.value.single().activeDocumentId shouldBe a
         w.closeDocument(group, a)
         w.editorGroups.value.single().documents shouldBe emptyList<WorkspaceDocument>()
     }

@@ -7,7 +7,6 @@ import com.dokar.sonner.ToastType
 import com.dokar.sonner.ToasterState
 import com.klyx.core.Disposable
 import com.klyx.core.action.executeAction
-import com.klyx.core.resources.FontOption
 import com.klyx.core.utils.relativeTo
 import com.klyx.lsp.EditorLsp
 import com.klyx.lsp.FormatDocument
@@ -36,7 +35,6 @@ import com.klyx.runtime.workspace.ProjectId
 import com.klyx.runtime.workspace.Workspace
 import com.klyx.runtime.workspace.WorkspaceSessionManager
 import com.klyx.runtime.workspace.isVisibleIn
-import com.klyx.ui.utils.derivedState
 import io.github.lumkit.sweeteditor.SweetEditorController
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.PlatformFile
@@ -108,16 +106,12 @@ class WorkspaceViewModel(
     private val toaster: ToasterState,
     private val sessions: WorkspaceSessionManager,
     private val lsp: EditorLsp,
-    settingsStore: SettingsStore,
+    private val settingsStore: SettingsStore,
 ) : ViewModel() {
 
     internal val settings = settingsStore.settings
     internal val canUndo = editors.canUndo
     internal val canRedo = editors.canRedo
-
-    internal val editorFont = derivedState(settingsStore.settings, FontOption.Default) {
-        FontOption.fromId(it.fontName)
-    }
 
     private val dirtyIds = workspace.buffers
         .map { buffers -> buffers.filterValues { it.isDirty }.keys }
@@ -196,6 +190,13 @@ class WorkspaceViewModel(
 
     fun promotePreviewDocument(id: DocumentId) = runWorkspaceAction { executeAction(PromotePreviewDocument(id)) }
 
+    internal fun activeEditor(id: DocumentId): SweetEditorController? =
+        editors.activeController.takeIf { editors.activeDocumentId.value == id }
+
+    fun toggleWordWrap() = runWorkspaceAction {
+        settingsStore.update { it.copy(editor = it.editor.copy(wordWrap = !it.editor.wordWrap)) }
+    }
+
     fun saveActive() = runWorkspaceAction { executeAction(SaveActiveDocument) }
 
     fun saveAll() = runWorkspaceAction { executeAction(SaveAllDocuments) }
@@ -219,7 +220,7 @@ class WorkspaceViewModel(
     }
 
     fun openFile(file: PlatformFile, preview: Boolean = true) = runWorkspaceAction {
-        openWorkspaceFile(file, preview)
+        openWorkspaceFile(file, preview && settings.value.previewTabs)
     }
 
     fun openProjectPicker() = runWorkspaceAction {
