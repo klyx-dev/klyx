@@ -1,100 +1,67 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    alias(libs.plugins.kotlinMultiplatform)
-    alias(libs.plugins.androidMultiplatformLibrary)
-    alias(libs.plugins.composeMultiplatform)
+    alias(libs.plugins.androidLibrary)
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.koinCompiler)
-    alias(libs.plugins.kotest)
+}
+
+android {
+    namespace = "com.klyx.ui.classic"
+    compileSdk {
+        version = release(libs.versions.android.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+        }
+    }
+
+    defaultConfig {
+        minSdk = libs.versions.android.minSdk.get().toInt()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+
+    buildFeatures {
+        compose = true
+    }
 }
 
 kotlin {
-    listOf(
-        iosArm64(),
-        iosSimulatorArm64()
-    ).forEach { iosTarget ->
-        iosTarget.binaries.framework {
-            baseName = "Shared"
-            isStatic = true
-        }
-    }
-
-    jvm()
-
-    android {
-        namespace = "com.klyx.ui.classic"
-        compileSdk {
-            version = release(libs.versions.android.compileSdk.get().toInt()) {
-                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
-            }
-        }
-        minSdk = libs.versions.android.minSdk.get().toInt()
-
-        compilerOptions {
-            jvmTarget = JvmTarget.JVM_21
-        }
-
-        androidResources {
-            enable = true
-        }
-
-        withHostTest {
-            isIncludeAndroidResources = true
-        }
-
-        withDeviceTestBuilder {
-            sourceSetTreeName = "test"
-        }.configure {
-            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        }
-    }
-
-    sourceSets {
-        androidMain.dependencies {
-            implementation(libs.compose.uiToolingPreview)
-            implementation(libs.compose.uiTooling)
-        }
-
-        commonMain.dependencies {
-            api(project(":app:shared"))
-            implementation(project(":lsp"))
-
-            implementation(libs.compose.runtime)
-            implementation(libs.compose.foundation)
-            implementation(libs.compose.material3)
-            implementation(libs.compose.ui)
-            implementation(libs.compose.components.resources)
-            implementation(libs.compose.uiToolingPreview)
-            implementation(libs.androidx.lifecycle.viewmodelCompose)
-            implementation(libs.androidx.lifecycle.runtimeCompose)
-
-            implementation(libs.kotlinx.serialization.json)
-            implementation(libs.kotlinx.io.core)
-            api(libs.composeunstyled)
-
-            implementation(libs.sweeteditorCompose)
-            implementation(libs.sweetlineCompose)
-
-            implementation(libs.androidx.navigationeventCompose)
-        }
-
-        commonTest.dependencies {
-            implementation(libs.kotlin.test)
-        }
-
-        getByName("androidDeviceTest").dependencies {
-            implementation(libs.androidx.testRunner)
-        }
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_21
     }
 }
 
 dependencies {
-    androidRuntimeClasspath(libs.compose.uiTooling)
-}
+    api(project(":app:shared"))
+    implementation(project(":lsp"))
 
-compose.resources {
-    packageOfResClass = "com.klyx.app.resources"
-    nameOfResClass = "Resources"
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.runtime)
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+
+    implementation(libs.androidx.lifecycle.viewmodelCompose)
+    implementation(libs.androidx.lifecycle.runtimeCompose)
+    implementation(libs.androidx.navigationeventCompose)
+
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.kotlinx.io.core)
+    api(libs.composeunstyled)
+
+    implementation(libs.sweeteditorCompose)
+    implementation(libs.sweetlineCompose)
+
+    testImplementation(libs.kotlin.testJunit5)
+    testImplementation(libs.kotest.runner.junit5)
+    testImplementation(libs.kotest.assertions.core)
+
+    androidTestImplementation(libs.androidx.testRunner)
 }

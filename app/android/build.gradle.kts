@@ -15,16 +15,18 @@ kotlin {
 }
 
 dependencies {
+    implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
-    implementation(libs.compose.material3)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.koin.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.serialization.protobuf)
 
     testImplementation(libs.kotlin.test)
     testImplementation(libs.kotlin.testJunit)
 
-    implementation(libs.compose.uiToolingPreview)
-    debugImplementation(libs.compose.uiTooling)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    debugImplementation(libs.androidx.compose.ui.tooling)
 }
 
 val signingProperties = project.file("sign.properties").takeIf { it.isFile }?.let { file ->
