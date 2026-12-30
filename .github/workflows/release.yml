@@ -35,7 +35,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: zulu
-          java-version: '21'
+          java-version: '25'
           cache: gradle
 
       - name: Restore signing
@@ -48,7 +48,7 @@ jobs:
           echo "$KEYSTORE_PROP_B64" | base64 -d > app/android/sign.properties
           sed -i 's|^storeFile=.*|storeFile=/tmp/klyx.keystore|' app/android/sign.properties
 
-      - name: Build versioned release APKs
+      - name: Build versioned release APK
         run: |
           set -euo pipefail
 
@@ -61,17 +61,15 @@ jobs:
 
           CODE=$((1000 + GITHUB_RUN_NUMBER))
 
-          ./gradlew :app:android:assembleRelease "-PklyxVersionCode=$CODE" "-PklyxVersionName=$VERSION"
+          ./gradlew :app:android:assembleM3Release "-PklyxVersionCode=$CODE" "-PklyxVersionName=$VERSION"
 
       - name: Prepare assets
         run: |
           set -euo pipefail
 
           mkdir -p artifacts
-          for flavor in classic m3; do
-            cp "app/android/build/outputs/apk/$flavor/release/android-$flavor-release.apk" \
-              "artifacts/klyx-${VERSION}-$flavor.apk"
-          done
+          cp "app/android/build/outputs/apk/m3/release/android-m3-release.apk" \
+            "artifacts/klyx-${VERSION}.apk"
 
           cd artifacts
           sha256sum *.apk > SHA256SUMS

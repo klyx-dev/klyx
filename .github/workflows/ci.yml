@@ -47,7 +47,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: zulu
-          java-version: '21'
+          java-version: '25'
           cache: gradle
 
       - name: Restore signing files
@@ -61,17 +61,15 @@ jobs:
           sed -i 's|^storeFile=.*|storeFile=/tmp/klyx.keystore|' app/android/sign.properties
 
       - name: Build APK
-        run: ./gradlew ":app:android:assemble${BUILD_TYPE^}"
+        run: ./gradlew ":app:android:assembleM3${BUILD_TYPE^}"
 
-      - name: Prepare APKs
+      - name: Prepare APK
         id: apk
         run: |
           mkdir -p artifacts
           SHORT_SHA=$(git rev-parse --short HEAD)
-          for flavor in classic m3; do
-            cp "app/android/build/outputs/apk/$flavor/$BUILD_TYPE/android-$flavor-$BUILD_TYPE.apk" \
-              "artifacts/klyx-${SHORT_SHA}-$flavor.apk"
-          done
+          cp "app/android/build/outputs/apk/m3/$BUILD_TYPE/android-m3-$BUILD_TYPE.apk" \
+            "artifacts/klyx-${SHORT_SHA}.apk"
           echo "short_sha=$SHORT_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Upload APK
@@ -206,35 +204,29 @@ jobs:
 
           CAPTION="<b>Klyx build</b> · <code>${SHORT_SHA}</code>"
 
-          CLASSIC_APK="artifacts/klyx-${SHORT_SHA}-classic.apk"
-          M3_APK="artifacts/klyx-${SHORT_SHA}-m3.apk"
-          CLASSIC_BYTES="$(stat -c '%s' "$CLASSIC_APK")"
-          M3_BYTES="$(stat -c '%s' "$M3_APK")"
-          echo "APK upload sizes: Classic ${CLASSIC_BYTES} bytes, M3 ${M3_BYTES} bytes"
+          APK="artifacts/klyx-${SHORT_SHA}.apk"
+          APK_BYTES="$(stat -c '%s' "$APK")"
+          echo "APK upload size: ${APK_BYTES} bytes"
           POST_ID=""
-          if (( CLASSIC_BYTES <= 50000000 && M3_BYTES <= 50000000 )); then
-            MEDIA="$(jq -cn --arg caption "$CAPTION" '[
-              {type: "document", media: "attach://classic", caption: $caption, parse_mode: "HTML"},
-              {type: "document", media: "attach://m3"}
-            ]')"
-            if RESPONSE="$(telegram_request sendMediaGroup \
+          if (( APK_BYTES <= 50000000 )); then
+            if RESPONSE="$(telegram_request sendDocument \
               --form-string chat_id="$CHAT_ID" \
               "${THREAD[@]}" \
-              --form-string media="$MEDIA" \
-              --form classic=@"$CLASSIC_APK" \
-              --form m3=@"$M3_APK")" &&
-              POST_ID="$(jq -er '.result[0].message_id' <<< "$RESPONSE")"; then
+              --form-string caption="$CAPTION" \
+              --form-string parse_mode=HTML \
+              --form document=@"$APK")" &&
+              POST_ID="$(jq -er '.result.message_id' <<< "$RESPONSE")"; then
               echo "Telegram APK upload succeeded"
             else
               echo "::warning::APK upload failed; sending the GitHub artifact link instead."
             fi
           else
-            echo "::warning::At least one APK exceeds Telegram's 50 MB upload limit; sending the GitHub artifact link instead."
+            echo "::warning::APK exceeds Telegram's 50 MB upload limit; sending the GitHub artifact link instead."
           fi
 
           if [ -z "$POST_ID" ]; then
             DOWNLOAD_URL="$(printf '%s' "$ARTIFACT_URL" | esc)"
-            FALLBACK="${CAPTION}"$'\n\n'"<a href=\"${DOWNLOAD_URL}\">Download Classic and M3 APKs from GitHub Actions</a>"$'\n'"GitHub sign-in is required. Available for 15 days."
+            FALLBACK="${CAPTION}"$'\n\n'"<a href=\"${DOWNLOAD_URL}\">Download APK from GitHub Actions</a>"$'\n'"GitHub sign-in is required. Available for 15 days."
             RESPONSE="$(telegram_request sendMessage \
               --form-string chat_id="$CHAT_ID" \
               "${THREAD[@]}" \
