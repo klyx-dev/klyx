@@ -1,5 +1,5 @@
 /build
-app/android/sign.properties
+app/sign.properties
 *.iml
 .kotlin
 .gradle

@@ -33,9 +33,7 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
-include(":app:android")
-include(":app:shared")
-include(":ui:m3")
+include(":app")
 include(":core")
 include(":lsp")
 include(":runtime")

@@ -45,12 +45,10 @@ subprojects {
         }
     }
 
-    pluginManager.withPlugin("com.android.library") {
-        tasks.withType<Test>().configureEach {
-            useJUnitPlatform()
-            filter {
-                isFailOnNoMatchingTests = false
-            }
+    tasks.withType<Test>().configureEach {
+        useJUnitPlatform()
+        filter {
+            isFailOnNoMatchingTests = false
         }
     }
 }

@@ -45,8 +45,8 @@ jobs:
         run: |
           set -euo pipefail
           echo "$KEYSTORE_B64" | base64 -d > /tmp/klyx.keystore
-          echo "$KEYSTORE_PROP_B64" | base64 -d > app/android/sign.properties
-          sed -i 's|^storeFile=.*|storeFile=/tmp/klyx.keystore|' app/android/sign.properties
+          echo "$KEYSTORE_PROP_B64" | base64 -d > app/sign.properties
+          sed -i 's|^storeFile=.*|storeFile=/tmp/klyx.keystore|' app/sign.properties
 
       - name: Build versioned release APK
         run: |
@@ -61,14 +61,14 @@ jobs:
 
           CODE=$((1000 + GITHUB_RUN_NUMBER))
 
-          ./gradlew :app:android:assembleRelease "-PklyxVersionCode=$CODE" "-PklyxVersionName=$VERSION"
+          ./gradlew :app:assembleRelease "-PklyxVersionCode=$CODE" "-PklyxVersionName=$VERSION"
 
       - name: Prepare assets
         run: |
           set -euo pipefail
 
           mkdir -p artifacts
-          cp "app/android/build/outputs/apk/release/android-release.apk" \
+          cp "app/build/outputs/apk/release/app-release.apk" \
             "artifacts/klyx-${VERSION}.apk"
 
           cd artifacts

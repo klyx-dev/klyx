@@ -57,18 +57,18 @@ jobs:
           KEYSTORE_PROP_B64: ${{ secrets.KEYSTORE_PROP }}
         run: |
           echo "$KEYSTORE_B64" | base64 -d > /tmp/klyx.keystore
-          echo "$KEYSTORE_PROP_B64" | base64 -d > app/android/sign.properties
-          sed -i 's|^storeFile=.*|storeFile=/tmp/klyx.keystore|' app/android/sign.properties
+          echo "$KEYSTORE_PROP_B64" | base64 -d > app/sign.properties
+          sed -i 's|^storeFile=.*|storeFile=/tmp/klyx.keystore|' app/sign.properties
 
       - name: Build APK
-        run: ./gradlew ":app:android:assemble${BUILD_TYPE^}"
+        run: ./gradlew ":app:assemble${BUILD_TYPE^}"
 
       - name: Prepare APK
         id: apk
         run: |
           mkdir -p artifacts
           SHORT_SHA=$(git rev-parse --short HEAD)
-          cp "app/android/build/outputs/apk/$BUILD_TYPE/android-$BUILD_TYPE.apk" \
+          cp "app/build/outputs/apk/$BUILD_TYPE/app-$BUILD_TYPE.apk" \
             "artifacts/klyx-${SHORT_SHA}.apk"
           echo "short_sha=$SHORT_SHA" >> "$GITHUB_OUTPUT"
 
@@ -252,4 +252,4 @@ jobs:
         if: always()
         run: |
           rm -f /tmp/klyx.keystore
-          rm -f app/android/sign.properties
+          rm -f app/sign.properties
