@@ -1,7 +1,7 @@
 package com.klyx.runtime.workspace
 
 import com.klyx.core.App
-import com.klyx.core.Log
+import android.util.Log
 import com.klyx.runtime.settings.SettingsStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred

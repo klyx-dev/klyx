@@ -1,6 +1,6 @@
 package com.klyx.lsp
 
-import com.klyx.core.Log
+import android.util.Log
 import com.klyx.core.utils.actualUri
 import com.klyx.core.utils.isTermuxUri
 import com.klyx.runtime.workspace.Document

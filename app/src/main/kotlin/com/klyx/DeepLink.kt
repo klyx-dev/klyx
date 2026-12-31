@@ -1,7 +1,7 @@
 package com.klyx
 
 import com.klyx.core.App
-import com.klyx.core.Log
+import android.util.Log
 import com.klyx.core.action.ResultAction
 import com.klyx.runtime.action.OpenDocument
 import com.klyx.runtime.action.OpenProject

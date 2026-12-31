@@ -26,7 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import com.klyx.core.App
-import com.klyx.core.Log
+import android.util.Log
 import com.klyx.core.action.action
 import com.klyx.runtime.action.OpenDocument
 import com.klyx.runtime.settings.SettingsStore

@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Process
 import androidx.annotation.RequiresApi
 import java.io.File
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -171,8 +172,21 @@ object CrashReporter {
             exceptionClass = "",
             message = "",
             stackTrace = "",
-            logTail = redact(KlyxLog.recentLines(200)),
+            logTail = redact(readRecentLogcat()),
         )
+    }
+
+    private fun readRecentLogcat(): String = try {
+        val process = ProcessBuilder("logcat", "-d", "-t", "200").start()
+        try {
+            process.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            process.destroy()
+        }
+    } catch (_: IOException) {
+        ""
+    } catch (_: SecurityException) {
+        ""
     }
 
     private fun packageVersionCode(info: PackageInfo) =
