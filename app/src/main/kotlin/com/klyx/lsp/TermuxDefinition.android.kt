@@ -3,8 +3,8 @@ package com.klyx.lsp
 import android.content.Context
 import android.system.Os
 import com.klyx.core.App
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.path
+import com.klyx.core.io.FileRef
+import com.klyx.core.io.path
 import java.io.DataInputStream
 import java.io.File
 import java.io.IOException
@@ -19,9 +19,9 @@ import kotlinx.coroutines.withContext
 private const val maxSourceBytes = 16 * 1024 * 1024
 private val snapshotRoot get() = File(App.global.get<Context>().cacheDir, "termux-definitions")
 
-internal fun termuxSnapshotSource(file: PlatformFile): PlatformFile? {
+internal fun termuxSnapshotSource(file: FileRef): FileRef? {
     val relative = termuxRelativePath(snapshotRoot.path, file.path) ?: return null
-    return PlatformFile(File(termuxPrefix, relative))
+    return FileRef(File(termuxPrefix, relative))
 }
 
 private const val readSourceScript = $$"""
@@ -40,7 +40,7 @@ private const val readSourceScript = $$"""
     "$PREFIX/bin/head" -c "$size" <&4 >&3
 """.trimIndent()
 
-internal suspend fun readTermuxDefinition(relative: String): PlatformFile {
+internal suspend fun readTermuxDefinition(relative: String): FileRef {
     check(hasRunCommandPermissionPlatform()) { "Grant Klyx the Termux Run Command permission to read library definitions." }
     val clientToken = UUID.randomUUID().toString()
     val serverToken = UUID.randomUUID().toString()
@@ -96,5 +96,5 @@ internal suspend fun readTermuxDefinition(relative: String): PlatformFile {
     } finally {
         temp.delete()
     }
-    return PlatformFile(destination)
+    return FileRef(destination)
 }

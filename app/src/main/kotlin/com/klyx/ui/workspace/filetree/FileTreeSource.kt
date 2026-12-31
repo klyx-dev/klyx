@@ -1,7 +1,7 @@
 package com.klyx.ui.workspace.filetree
 
 import androidx.compose.runtime.Immutable
-import io.github.vinceglb.filekit.PlatformFile
+import com.klyx.core.io.FileRef
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.io.files.Path
@@ -11,7 +11,7 @@ data class FileTreeEntry(
     val path: Path,
     val isDirectory: Boolean,
     val name: String = path.name,
-    val file: PlatformFile = PlatformFile(path),
+    val file: FileRef = FileRef(path),
 ) {
     internal val sortKey = name.lowercase()
 }

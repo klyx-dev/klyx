@@ -3,15 +3,15 @@
 package com.klyx.runtime.workspace
 
 import com.klyx.core.Log
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.createDirectories
-import io.github.vinceglb.filekit.exists
-import io.github.vinceglb.filekit.isDirectory
-import io.github.vinceglb.filekit.parent
-import io.github.vinceglb.filekit.path
-import io.github.vinceglb.filekit.readString
-import io.github.vinceglb.filekit.resolve
-import io.github.vinceglb.filekit.writeString
+import com.klyx.core.io.FileRef
+import com.klyx.core.io.createDirectories
+import com.klyx.core.io.exists
+import com.klyx.core.io.isDirectory
+import com.klyx.core.io.parent
+import com.klyx.core.io.path
+import com.klyx.core.io.readString
+import com.klyx.core.io.resolve
+import com.klyx.core.io.writeString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
@@ -197,7 +197,7 @@ class Workspace {
     }
 
     private fun restoreProject(rootPath: String): ProjectId? {
-        val root = PlatformFile(rootPath)
+        val root = FileRef(rootPath)
         if (!root.exists() || !root.isDirectory()) return null
 
         val projectId = ProjectId(root.toString())
@@ -253,14 +253,14 @@ class Workspace {
     }
 
     private fun SavedTab.toLocation(projectsByRoot: Map<String, ProjectId>): DocumentLocation? {
-        if (projectRoot == null) return DocumentLocation.Platform(PlatformFile(path))
+        if (projectRoot == null) return DocumentLocation.Platform(FileRef(path))
 
         val projectId = projectsByRoot[projectRoot]
-            ?: return if (buffer != null) DocumentLocation.Platform(PlatformFile(projectRoot).resolve(path)) else null
+            ?: return if (buffer != null) DocumentLocation.Platform(FileRef(projectRoot).resolve(path)) else null
         return DocumentLocation.Project(projectId, kotlinx.io.files.Path(path))
     }
 
-    private fun fileFor(location: DocumentLocation): PlatformFile? = when (location) {
+    private fun fileFor(location: DocumentLocation): FileRef? = when (location) {
         is DocumentLocation.Platform -> location.file
         is DocumentLocation.Project -> projects.value[location.projectId]
             ?.root?.resolve(location.relativePath.toString())
@@ -298,7 +298,7 @@ class Workspace {
     )
 
     @IgnorableReturnValue
-    fun openProject(root: PlatformFile): Project {
+    fun openProject(root: FileRef): Project {
         Log.i("Workspace", "openProject ${root.path}")
         if (!root.exists()) error("Project root does not exist: $root")
         val project = Project(id = ProjectId(root.toString()), root = root)
@@ -362,7 +362,7 @@ class Workspace {
     operator fun get(id: ProjectId): Project =
         projects.value[id] ?: error("Project not found: ${id.value}")
 
-    fun resolve(document: Document): PlatformFile = when (val location = document.location) {
+    fun resolve(document: Document): FileRef = when (val location = document.location) {
         is DocumentLocation.Platform -> location.file
         is DocumentLocation.Project -> this[location.projectId].root.resolve(location.relativePath.toString())
     }

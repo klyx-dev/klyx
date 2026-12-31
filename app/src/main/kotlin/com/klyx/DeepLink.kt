@@ -7,8 +7,8 @@ import com.klyx.runtime.action.OpenDocument
 import com.klyx.runtime.action.OpenProject
 import com.klyx.runtime.workspace.DocumentLocation
 import com.klyx.runtime.workspace.WorkspaceSessionManager
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.name
+import com.klyx.core.io.FileRef
+import com.klyx.core.io.name
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.io.files.Path
@@ -43,7 +43,7 @@ internal fun resolveDeepLink(url: String, createFile: (String) -> Boolean): Resu
     val target = Path(path)
     if (!target.isAbsolute || (create && !createFile(path))) return null
     val metadata = SystemFileSystem.metadataOrNull(target) ?: return null
-    val file = PlatformFile(path)
+    val file = FileRef(path)
     return when {
         metadata.isRegularFile -> OpenDocument(DocumentLocation.Platform(file), file.name)
         !create && metadata.isDirectory -> OpenProject(file)

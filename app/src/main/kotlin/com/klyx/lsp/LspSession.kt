@@ -12,7 +12,7 @@ import com.klyx.lsp.types.OneOfThree
 import com.klyx.lsp.types.fold
 import com.klyx.platform.OperatingSystem
 import com.klyx.platform.currentOperatingSystem
-import io.github.vinceglb.filekit.path
+import com.klyx.core.io.path
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

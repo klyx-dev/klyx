@@ -1,7 +1,7 @@
 package com.klyx.runtime.workspace
 
 import com.klyx.runtime.settings.Settings
-import io.github.vinceglb.filekit.PlatformFile
+import com.klyx.core.io.FileRef
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.io.files.Path
@@ -33,13 +33,13 @@ class TabScopeTest : FunSpec({
         val local = Document(
             id = DocumentId("local:/tmp/x.kt"),
             name = "x.kt",
-            location = DocumentLocation.Platform(PlatformFile("/tmp/x.kt")),
+            location = DocumentLocation.Platform(FileRef("/tmp/x.kt")),
         )
 
         val shared = Document(
             id = DocumentId("shared:document"),
             name = "shared",
-            location = DocumentLocation.Platform(PlatformFile("/tmp/shared")),
+            location = DocumentLocation.Platform(FileRef("/tmp/shared")),
         )
 
         local.isVisibleIn(projectA) shouldBe true

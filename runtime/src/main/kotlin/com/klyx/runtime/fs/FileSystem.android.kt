@@ -1,6 +1,6 @@
 package com.klyx.runtime.fs
 
 import android.os.Environment
-import io.github.vinceglb.filekit.utils.toKotlinxPath
+import com.klyx.core.io.toKotlinxPath
 
 val systemHomeDirectory = Environment.getExternalStorageDirectory().toKotlinxPath()

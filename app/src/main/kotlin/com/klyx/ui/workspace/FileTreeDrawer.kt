@@ -21,11 +21,11 @@ import com.klyx.ui.workspace.filetree.FileTreeCapabilities
 import com.klyx.ui.workspace.filetree.FileTreeEntry
 import com.klyx.ui.workspace.filetree.FileTreeSource
 import com.klyx.ui.workspace.filetree.FileTreeState
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.delete
-import io.github.vinceglb.filekit.isDirectory
-import io.github.vinceglb.filekit.list
-import io.github.vinceglb.filekit.toKotlinxIoPath
+import com.klyx.core.io.FileRef
+import com.klyx.core.io.delete
+import com.klyx.core.io.isDirectory
+import com.klyx.core.io.list
+import com.klyx.core.io.toKotlinxIoPath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
@@ -39,7 +39,7 @@ import org.koin.compose.koinInject
 @Composable
 fun FileTreeDrawer(
     drawerState: DrawerState,
-    onOpenFile: (PlatformFile) -> Unit,
+    onOpenFile: (FileRef) -> Unit,
     modifier: Modifier = Modifier,
     screenContent: @Composable () -> Unit
 ) {
@@ -89,9 +89,9 @@ fun FileTreeDrawer(
     )
 }
 
-class PlatformFileSource(root: PlatformFile) : FileTreeSource by platformTreeSource(root)
+class PlatformFileSource(root: FileRef) : FileTreeSource by platformTreeSource(root)
 
-internal class LocalFileTreeSource(root: PlatformFile) : FileTreeSource {
+internal class LocalFileTreeSource(root: FileRef) : FileTreeSource {
     override val root = root.toKotlinxIoPath()
 
     override val capabilities = FileTreeCapabilities.All
@@ -117,7 +117,7 @@ internal class LocalFileTreeSource(root: PlatformFile) : FileTreeSource {
 
     override suspend fun delete(path: Path) = mutate {
         require(path != root) { "Cannot delete the workspace root." }
-        PlatformFile(path).delete(mustExist = true, recursively = true)
+        FileRef(path).delete(mustExist = true, recursively = true)
     }
 
     private fun child(parent: Path, name: String): Path {
@@ -143,7 +143,7 @@ internal class LocalFileTreeSource(root: PlatformFile) : FileTreeSource {
 
     override suspend fun list(directory: Path): List<FileTreeEntry> {
         return withContext(Dispatchers.IO) {
-            val file = PlatformFile(directory)
+            val file = FileRef(directory)
             file.list().map { FileTreeEntry(it.toKotlinxIoPath(), it.isDirectory()) }
         }
     }

@@ -11,40 +11,39 @@ import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.util.Log
 import com.klyx.core.App
-import io.github.vinceglb.filekit.AndroidFile
-import io.github.vinceglb.filekit.PlatformFile
+import com.klyx.core.io.FileRef
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
-fun PlatformFile.isTermuxUri(): Boolean =
-    (androidFile as? AndroidFile.UriWrapper)?.uri?.authority == "com.termux.documents"
+fun FileRef.isTermuxUri(): Boolean =
+    (this as? FileRef.Saf)?.uri?.authority == "com.termux.documents"
 
-fun PlatformFile.actualUri(): String {
-    return when (val file = androidFile) {
-        is AndroidFile.FileWrapper -> Uri.fromFile(file.file).toString()
-        is AndroidFile.UriWrapper -> {
+fun FileRef.actualUri(): String {
+    return when (this) {
+        is FileRef.Local -> Uri.fromFile(file).toString()
+        is FileRef.Saf -> {
             if (isTermuxUri()) {
-                val docId = if (DocumentsContract.isDocumentUri(App.global.get<Context>(), file.uri)) {
-                    DocumentsContract.getDocumentId(file.uri)
+                val docId = if (DocumentsContract.isDocumentUri(App.global.get<Context>(), uri)) {
+                    DocumentsContract.getDocumentId(uri)
                 } else {
-                    DocumentsContract.getTreeDocumentId(file.uri)
+                    DocumentsContract.getTreeDocumentId(uri)
                 }
 
                 Uri.fromFile(File(docId)).toString()
             } else {
-                file.uri.sharedStorageFile()?.let(Uri::fromFile)?.toString() ?: file.uri.toString()
+                uri.sharedStorageFile()?.let(Uri::fromFile)?.toString() ?: uri.toString()
             }
         }
     }
 }
 
-fun PlatformFile.isFileUri() = androidFile is AndroidFile.FileWrapper
+fun FileRef.isFileUri() = this is FileRef.Local
 
-suspend fun PlatformFile.tryGetActualFile() = withContext(Dispatchers.IO) {
+suspend fun FileRef.tryGetActualFile() = withContext(Dispatchers.IO) {
     ensureActive()
-    (androidFile as? AndroidFile.UriWrapper)?.uri?.tryGetFile()?.let(::PlatformFile)
+    (this@tryGetActualFile as? FileRef.Saf)?.uri?.tryGetFile()?.let(FileRef::invoke)
 }
 
 private fun Uri.tryGetFile(): File? {

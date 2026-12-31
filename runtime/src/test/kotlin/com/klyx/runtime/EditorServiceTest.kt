@@ -3,7 +3,7 @@ package com.klyx.runtime
 import com.klyx.runtime.workspace.DocumentLocation
 import com.klyx.runtime.workspace.ProjectId
 import com.klyx.runtime.workspace.Workspace
-import io.github.vinceglb.filekit.PlatformFile
+import com.klyx.core.io.FileRef
 import kotlinx.io.files.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,7 +17,7 @@ class EditorServiceTest {
 
     @Test
     fun closingOneSplitKeepsTabOpenInOtherGroup() = withWorkspace { workspace ->
-        val id = workspace.openDocument(DocumentLocation.Platform(PlatformFile("/missing-split-test")), "test")
+        val id = workspace.openDocument(DocumentLocation.Platform(FileRef("/missing-split-test")), "test")
         val first = workspace.activeEditorGroupId.value!!
         val second = workspace.createEditorGroup()
         workspace.openDocument(second, id)
@@ -32,7 +32,7 @@ class EditorServiceTest {
 
     @Test
     fun closingGroupKeepsTabOpenInRemainingGroup() = withWorkspace { workspace ->
-        val id = workspace.openDocument(DocumentLocation.Platform(PlatformFile("/missing-group-test")), "test")
+        val id = workspace.openDocument(DocumentLocation.Platform(FileRef("/missing-group-test")), "test")
         val first = workspace.activeEditorGroupId.value!!
         val second = workspace.createEditorGroup()
         workspace.openDocument(second, id)
@@ -43,8 +43,8 @@ class EditorServiceTest {
 
     @Test
     fun replacingPreviewDropsPreviousPreview() = withWorkspace { workspace ->
-        val first = workspace.openDocument(DocumentLocation.Platform(PlatformFile("/missing-preview-a")), "a", preview = true)
-        workspace.openDocument(DocumentLocation.Platform(PlatformFile("/missing-preview-b")), "b", preview = true)
+        val first = workspace.openDocument(DocumentLocation.Platform(FileRef("/missing-preview-a")), "a", preview = true)
+        workspace.openDocument(DocumentLocation.Platform(FileRef("/missing-preview-b")), "b", preview = true)
         assertFalse(workspace.isDocumentOpen(first))
     }
 

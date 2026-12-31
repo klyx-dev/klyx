@@ -1,7 +1,7 @@
 package com.klyx.runtime.document
 
 import com.klyx.core.utils.relativeTo
-import io.github.vinceglb.filekit.PlatformFile
+import com.klyx.core.io.FileRef
 
-internal fun isWorkspaceSessionFile(file: PlatformFile, sessionFile: PlatformFile): Boolean =
+internal fun isWorkspaceSessionFile(file: FileRef, sessionFile: FileRef): Boolean =
     runCatching { file.relativeTo(sessionFile).toString() == "." }.getOrDefault(false)

@@ -2,7 +2,7 @@ package com.klyx.runtime.workspace
 
 import androidx.datastore.core.DataStore
 import com.klyx.core.App
-import io.github.vinceglb.filekit.PlatformFile
+import com.klyx.core.io.FileRef
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNamingStrategy
@@ -39,8 +39,8 @@ data class WorkspaceSessionData(
     val snapshot: WorkspaceSessionSnapshot? = null,
 )
 
-val App.workspaceSessionFile: PlatformFile
-    get() = PlatformFile(workspaceSessionFilePath.toString())
+val App.workspaceSessionFile: FileRef
+    get() = FileRef(workspaceSessionFilePath.toString())
 
 internal const val workspaceSessionFileName = "session.json"
 

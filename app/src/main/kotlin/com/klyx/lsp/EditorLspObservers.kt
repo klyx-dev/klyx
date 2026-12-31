@@ -5,7 +5,7 @@ import com.klyx.platform.OperatingSystem
 import com.klyx.platform.currentOperatingSystem
 import com.klyx.runtime.workspace.Project
 import com.klyx.runtime.workspace.ProjectId
-import io.github.vinceglb.filekit.name
+import com.klyx.core.io.name
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive

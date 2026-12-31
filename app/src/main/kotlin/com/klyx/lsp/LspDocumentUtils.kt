@@ -6,9 +6,9 @@ import com.klyx.runtime.workspace.Document
 import com.klyx.runtime.workspace.DocumentLocation
 import com.klyx.runtime.workspace.Workspace
 import io.github.lumkit.sweeteditor.highlight.HighlightDocumentDescriptor
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.path
-import io.github.vinceglb.filekit.resolve
+import com.klyx.core.io.FileRef
+import com.klyx.core.io.path
+import com.klyx.core.io.resolve
 
 fun Diagnostic.messageText(): String =
     message.fold(left = { it }, right = { it.value })
@@ -21,7 +21,7 @@ object LspDocumentUtils {
     fun uriOf(document: Document, workspace: Workspace): String =
         requireNotNull(uriOfOrNull(document, workspace)) { "Document has no workspace file" }
 
-    fun fileOf(document: Document, workspace: Workspace): PlatformFile? = when (val location = document.location) {
+    fun fileOf(document: Document, workspace: Workspace): FileRef? = when (val location = document.location) {
         is DocumentLocation.Platform -> location.file
         is DocumentLocation.Project -> {
             val root = workspace.projects.value[location.projectId]?.root

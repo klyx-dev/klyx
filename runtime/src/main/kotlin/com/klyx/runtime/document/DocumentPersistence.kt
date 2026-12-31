@@ -10,8 +10,8 @@ import com.klyx.runtime.workspace.Workspace
 import com.klyx.runtime.workspace.WorkspaceSessionManager
 import com.klyx.runtime.workspace.workspaceSessionFile
 import io.github.lumkit.sweeteditor.SweetEditorController
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.path
+import com.klyx.core.io.FileRef
+import com.klyx.core.io.path
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +31,7 @@ import org.koin.core.annotation.Single
 import kotlin.time.Duration.Companion.milliseconds
 
 fun interface ReadOnlyDocumentPolicy {
-    fun isReadOnly(file: PlatformFile): Boolean
+    fun isReadOnly(file: FileRef): Boolean
 }
 
 data class SavedDocument(val document: Document, val text: String)

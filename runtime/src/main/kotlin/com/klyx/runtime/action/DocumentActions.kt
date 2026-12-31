@@ -3,8 +3,8 @@ package com.klyx.runtime.action
 import com.klyx.core.action.Action
 import com.klyx.runtime.workspace.DocumentId
 import com.klyx.runtime.workspace.DocumentLocation
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.name
+import com.klyx.core.io.FileRef
+import com.klyx.core.io.name
 import kotlinx.io.files.Path
 import kotlinx.serialization.Serializable
 
@@ -29,12 +29,12 @@ data class OpenDocument(
  */
 fun OpenDocument(path: Path, preview: Boolean = false): OpenDocument =
     OpenDocument(
-        location = DocumentLocation.Platform(PlatformFile(path.toString())),
+        location = DocumentLocation.Platform(FileRef(path.toString())),
         name = path.name,
         preview = preview
     )
 
-fun OpenDocument(file: PlatformFile, preview: Boolean = false): OpenDocument =
+fun OpenDocument(file: FileRef, preview: Boolean = false): OpenDocument =
     OpenDocument(
         location = DocumentLocation.Platform(file),
         name = file.name,

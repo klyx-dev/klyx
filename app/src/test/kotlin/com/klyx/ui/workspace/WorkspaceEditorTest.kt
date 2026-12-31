@@ -6,7 +6,7 @@ import com.klyx.runtime.workspace.DocumentId
 import com.klyx.runtime.workspace.DocumentLocation
 import com.klyx.runtime.workspace.Project
 import com.klyx.runtime.workspace.ProjectId
-import io.github.vinceglb.filekit.PlatformFile
+import com.klyx.core.io.FileRef
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.collections.immutable.persistentListOf
@@ -14,8 +14,8 @@ import kotlinx.io.files.Path
 
 class WorkspaceEditorTest : FunSpec({
     test("project tab scope keeps standalone and legacy tabs without dropping open documents") {
-        val first = Project(ProjectId("first"), PlatformFile("/workspace/first"))
-        val second = Project(ProjectId("second"), PlatformFile("/workspace/second"))
+        val first = Project(ProjectId("first"), FileRef("/workspace/first"))
+        val second = Project(ProjectId("second"), FileRef("/workspace/second"))
         val projectFile = Document(
             id = DocumentId("project"),
             name = "Project.kt",
@@ -24,12 +24,12 @@ class WorkspaceEditorTest : FunSpec({
         val legacyFile = Document(
             id = DocumentId("legacy"),
             name = "Legacy.kt",
-            location = DocumentLocation.Platform(PlatformFile("/workspace/second/Legacy.kt")),
+            location = DocumentLocation.Platform(FileRef("/workspace/second/Legacy.kt")),
         )
         val standaloneFile = Document(
             id = DocumentId("standalone"),
             name = "Standalone.kt",
-            location = DocumentLocation.Platform(PlatformFile("/workspace/standalone.kt")),
+            location = DocumentLocation.Platform(FileRef("/workspace/standalone.kt")),
         )
         val open = WorkspaceEditorState(persistentListOf(projectFile, legacyFile, standaloneFile), legacyFile.id)
         val firstTabs = open.forProject(first.id, listOf(first, second))

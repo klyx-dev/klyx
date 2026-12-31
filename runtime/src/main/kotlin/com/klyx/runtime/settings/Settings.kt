@@ -6,7 +6,7 @@ import androidx.datastore.core.Storage
 import com.klyx.core.App
 import com.klyx.platform.Platform
 import com.klyx.platform.currentPlatform
-import io.github.vinceglb.filekit.PlatformFile
+import com.klyx.core.io.FileRef
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNamingStrategy
@@ -57,8 +57,8 @@ data class CustomLspServer(
 fun createDataStore(storage: Storage<Settings>): DataStore<Settings> =
     DataStoreFactory.create(storage = storage)
 
-val App.settingsFile: PlatformFile
-    get() = PlatformFile(settingsFilePath.toString())
+val App.settingsFile: FileRef
+    get() = FileRef(settingsFilePath.toString())
 
 internal const val dataStoreFileName = "settings.json"
 

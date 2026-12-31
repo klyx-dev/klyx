@@ -12,8 +12,8 @@ import android.provider.DocumentsContract.Document
 import android.provider.DocumentsProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.klyx.core.utils.actualUri
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.path
+import com.klyx.core.io.FileRef
+import com.klyx.core.io.path
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -37,10 +37,10 @@ class DocumentTreeSourceTest {
 
         fun fileUri(path: String) = Uri.fromFile(File(sharedStorage, path)).toString()
 
-        assertEquals(fileUri("Projects/My project"), PlatformFile(tree).actualUri())
-        assertEquals(fileUri("Projects/My project/src/file #1.py"), PlatformFile(child).actualUri())
-        assertEquals(PlatformFile(child).actualUri(), PlatformFile(standalone).actualUri())
-        assertEquals(opaqueTree.toString(), PlatformFile(opaqueTree).actualUri())
+        assertEquals(fileUri("Projects/My project"), FileRef(tree).actualUri())
+        assertEquals(fileUri("Projects/My project/src/file #1.py"), FileRef(child).actualUri())
+        assertEquals(FileRef(child).actualUri(), FileRef(standalone).actualUri())
+        assertEquals(opaqueTree.toString(), FileRef(opaqueTree).actualUri())
     }
 
     @Test

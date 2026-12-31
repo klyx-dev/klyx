@@ -73,7 +73,7 @@ dependencies {
     api(libs.koin.composeViewmodel)
 
     api(libs.kotlinx.io.core)
-    api(libs.filekit.dialogs)
+    api(libs.androidx.activity.compose)
 
     implementation(libs.kotlinx.serialization.json)
 

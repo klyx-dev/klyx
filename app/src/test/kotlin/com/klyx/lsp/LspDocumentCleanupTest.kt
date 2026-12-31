@@ -2,8 +2,8 @@ package com.klyx.lsp
 
 import com.klyx.runtime.workspace.DocumentLocation
 import com.klyx.runtime.workspace.Workspace
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.path
+import com.klyx.core.io.FileRef
+import com.klyx.core.io.path
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -20,7 +20,7 @@ class LspDocumentCleanupTest : FunSpec({
             Triple("builtins.pyi", "builtins.pyi", "python"),
             Triple("README", "README", "plaintext"),
         )) {
-            val doc = workspace.open(DocumentLocation.Platform(PlatformFile("/project/$name")), name)
+            val doc = workspace.open(DocumentLocation.Platform(FileRef("/project/$name")), name)
             val descriptor = LspDocumentUtils.highlightDescriptor(doc)
             descriptor.fileName shouldBe expected
             descriptor.syntaxName shouldBe language.takeUnless { it == "plaintext" }
@@ -35,7 +35,7 @@ class LspDocumentCleanupTest : FunSpec({
         }
         try {
             val workspace = Workspace()
-            val project = workspace.openProject(PlatformFile(directory.toString()))
+            val project = workspace.openProject(FileRef(directory.toString()))
             val id = workspace.openDocument(
                 location = DocumentLocation.Project(project.id, Path("settings.json")),
                 name = "settings.json"
@@ -61,8 +61,8 @@ class LspDocumentCleanupTest : FunSpec({
         }
         try {
             val workspace = Workspace()
-            val project = workspace.openProject(PlatformFile(directory.toString()))
-            val file = PlatformFile(directory.resolve("settings.json").toString())
+            val project = workspace.openProject(FileRef(directory.toString()))
+            val file = FileRef(directory.resolve("settings.json").toString())
             val id = workspace.openDocument(DocumentLocation.Platform(file), "settings.json")
             val document = workspace[id]
 

@@ -1,12 +1,12 @@
 package com.klyx.runtime.workspace
 
-import io.github.vinceglb.filekit.PlatformFile
+import com.klyx.core.io.FileRef
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 
 class DirtyDocumentsTest : FunSpec({
     fun open(workspace: Workspace, name: String = "example.txt", preview: Boolean = false): DocumentId =
-        workspace.openDocument(DocumentLocation.Platform(PlatformFile("/tmp/$name")), name, preview)
+        workspace.openDocument(DocumentLocation.Platform(FileRef("/tmp/$name")), name, preview)
 
     test("undo to saved text clears dirty state, including empty buffers") {
         val workspace = Workspace()

@@ -32,10 +32,9 @@ import com.klyx.runtime.action.OpenDocument
 import com.klyx.runtime.settings.SettingsStore
 import com.klyx.runtime.settings.ThemeMode
 import com.klyx.runtime.workspace.DocumentLocation
-import io.github.vinceglb.filekit.FileKit
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.dialogs.init
-import io.github.vinceglb.filekit.name
+import com.klyx.core.io.FilePickers
+import com.klyx.core.io.FileRef
+import com.klyx.core.io.name
 import java.io.File
 import org.koin.compose.koinInject
 
@@ -61,7 +60,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         App.global.declare(this)
-        FileKit.init(this)
+        FilePickers.init(this)
         Log.i("App", "MainActivity.onCreate")
 
         setContent {
@@ -209,7 +208,7 @@ class MainActivity : ComponentActivity() {
         if (intent.action == Intent.ACTION_VIEW || intent.action == Intent.ACTION_EDIT) {
             if (uri != null) {
                 persistUriPermissionIfAvailable(intent, uri)
-                val file = PlatformFile(uri)
+                val file = FileRef(uri)
                 action(
                     OpenDocument(
                         location = DocumentLocation.Platform(file = file),

@@ -1,13 +1,12 @@
 package com.klyx.web
 
 import com.klyx.core.utils.isFileUri
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.isRegularFile
-import io.github.vinceglb.filekit.list
-import io.github.vinceglb.filekit.name
-import io.github.vinceglb.filekit.path
-import io.github.vinceglb.filekit.readString
-import io.github.vinceglb.filekit.source
+import com.klyx.core.io.FileRef
+import com.klyx.core.io.findChild
+import com.klyx.core.io.isRegularFile
+import com.klyx.core.io.path
+import com.klyx.core.io.readString
+import com.klyx.core.io.source
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -75,7 +74,7 @@ internal suspend fun servePreview(
     }
 }
 
-private suspend fun ApplicationCall.sendAsset(file: PlatformFile, mime: String, edits: String?, token: String?) {
+private suspend fun ApplicationCall.sendAsset(file: FileRef, mime: String, edits: String?, token: String?) {
     val type = ContentType.parse(mime)
     when {
         mime == "text/html" && token != null -> {
@@ -96,13 +95,13 @@ private suspend fun ApplicationCall.sendAsset(file: PlatformFile, mime: String, 
     }
 }
 
-private fun PreviewSite.asset(parts: List<String>): PlatformFile? {
+private fun PreviewSite.asset(parts: List<String>): FileRef? {
     if (parts == listOf(filename)) return entry
     var directory = root ?: return null
     val base = if (directory.isFileUri()) File(directory.path).canonicalFile else null
     for (part in parts) {
         if (!validAssetSegment(part)) return null
-        directory = directory.list().firstOrNull { it.name == part } ?: return null
+        directory = directory.findChild(part) ?: return null
         if (base != null && !File(directory.path).canonicalFile.startsWith(base)) return null
     }
     return directory.takeIf { it.isRegularFile() }

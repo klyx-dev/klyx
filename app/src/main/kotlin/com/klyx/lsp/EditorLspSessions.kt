@@ -5,12 +5,11 @@ import com.klyx.core.utils.actualUri
 import com.klyx.core.utils.isTermuxUri
 import com.klyx.runtime.workspace.Document
 import com.klyx.runtime.workspace.DocumentLocation
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.exists
-import io.github.vinceglb.filekit.name
-import io.github.vinceglb.filekit.parent
-import io.github.vinceglb.filekit.path
-import io.github.vinceglb.filekit.resolve
+import com.klyx.core.io.FileRef
+import com.klyx.core.io.hasAnyChild
+import com.klyx.core.io.name
+import com.klyx.core.io.parent
+import com.klyx.core.io.path
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -204,14 +203,12 @@ internal suspend fun EditorLsp.restartLanguageServerForDocument(document: Docume
     return newSession != null
 }
 
-internal fun findProjectRoot(filePath: PlatformFile?): PlatformFile? {
+internal fun findProjectRoot(filePath: FileRef?): FileRef? {
     var current = filePath?.parent() ?: return null
     val markers = setOf("Cargo.toml", "go.mod", "package.json", "pom.xml", "build.gradle.kts", ".git")
     while (true) {
-        for (marker in markers) {
-            if (current.resolve(marker).exists()) {
-                return current
-            }
+        if (current.hasAnyChild(markers)) {
+            return current
         }
         val parent = current.parent() ?: break
         current = parent

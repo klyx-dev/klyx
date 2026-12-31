@@ -1,7 +1,7 @@
 package com.klyx.runtime.workspace
 
 import com.klyx.runtime.settings.Settings
-import io.github.vinceglb.filekit.PlatformFile
+import com.klyx.core.io.FileRef
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
@@ -120,7 +120,7 @@ class WorkspaceTest : FunSpec({
 
     test("find does not register anything") {
         val w = workspace()
-        val location = DocumentLocation.Platform(PlatformFile("/tmp/x.kt"))
+        val location = DocumentLocation.Platform(FileRef("/tmp/x.kt"))
 
         w.find(location).shouldBeNull()
         w.documents.value.size shouldBe 0

@@ -1,7 +1,7 @@
 package com.klyx.ui.workspace
 
 import androidx.test.platform.app.InstrumentationRegistry
-import io.github.vinceglb.filekit.PlatformFile
+import com.klyx.core.io.FileRef
 import java.io.File
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -14,7 +14,7 @@ class PlatformFileSourceTest {
         val cacheDir = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
         val directory = File(cacheDir, "platform-file-source-test-${System.nanoTime()}").apply { mkdirs() }
         try {
-            val source = PlatformFileSource(PlatformFile(directory))
+            val source = PlatformFileSource(FileRef(directory))
             val folder = source.createDirectory(source.root, "folder")
             val file = source.createFile(source.root, "notes")
             directory.resolve("notes").writeText("keep")

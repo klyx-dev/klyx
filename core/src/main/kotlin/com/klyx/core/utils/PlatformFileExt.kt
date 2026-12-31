@@ -1,10 +1,10 @@
 package com.klyx.core.utils
 
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.path
+import com.klyx.core.io.FileRef
+import com.klyx.core.io.path
 import kotlinx.io.files.Path
 
-fun PlatformFile.relativeTo(base: PlatformFile): Path {
+fun FileRef.relativeTo(base: FileRef): Path {
     val targetValue = path
     val baseValue = base.path
 
@@ -312,4 +312,4 @@ private fun percentDecode(value: String): String {
 }
 
 
-suspend inline fun PlatformFile.tryGetActualFileOrSelf() = tryGetActualFile() ?: this
+suspend inline fun FileRef.tryGetActualFileOrSelf() = tryGetActualFile() ?: this

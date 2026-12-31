@@ -1,6 +1,6 @@
 package com.klyx.web
 
-import io.github.vinceglb.filekit.PlatformFile
+import com.klyx.core.io.FileRef
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -22,7 +22,7 @@ class PreviewServerTest : FunSpec({
             parent.resolve("outside.js").writeText("private")
             val html = "<!doctype html><head></head><body>edited</body>"
             val site = PreviewSite(
-                PlatformFile(root), PlatformFile(page), page.name,
+                FileRef(root), FileRef(page), page.name,
                 mapOf(page.path to html, css.path to "body { color: red }"),
             )
             val sessions = mutableListOf<URI>()

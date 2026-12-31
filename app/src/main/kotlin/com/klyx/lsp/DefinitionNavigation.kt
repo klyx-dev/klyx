@@ -7,11 +7,11 @@ import com.klyx.runtime.workspace.Document
 import com.klyx.runtime.workspace.DocumentLocation
 import com.klyx.runtime.workspace.EditorGroupId
 import com.klyx.runtime.workspace.ProjectId
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.isRegularFile
-import io.github.vinceglb.filekit.name
-import io.github.vinceglb.filekit.path
-import io.github.vinceglb.filekit.resolve
+import com.klyx.core.io.FileRef
+import com.klyx.core.io.isRegularFile
+import com.klyx.core.io.name
+import com.klyx.core.io.path
+import com.klyx.core.io.resolve
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO

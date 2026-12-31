@@ -36,11 +36,9 @@ import com.klyx.runtime.workspace.Workspace
 import com.klyx.runtime.workspace.WorkspaceSessionManager
 import com.klyx.runtime.workspace.isVisibleIn
 import io.github.lumkit.sweeteditor.SweetEditorController
-import io.github.vinceglb.filekit.FileKit
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.dialogs.openDirectoryPicker
-import io.github.vinceglb.filekit.dialogs.openFilePicker
-import io.github.vinceglb.filekit.name
+import com.klyx.core.io.FilePickers
+import com.klyx.core.io.FileRef
+import com.klyx.core.io.name
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
@@ -91,7 +89,7 @@ internal fun WorkspaceEditorState.forProject(active: ProjectId?, projects: Colle
     )
 }
 
-private fun PlatformFile.pathWithin(root: PlatformFile): Path? =
+private fun FileRef.pathWithin(root: FileRef): Path? =
     runCatching { relativeTo(root) }.getOrNull()?.takeUnless { path ->
         path.toString().replace('\\', '/').substringBefore('/') == ".."
     }
@@ -217,23 +215,23 @@ class WorkspaceViewModel(
         }
     }
 
-    fun openFile(file: PlatformFile, preview: Boolean = true) = runWorkspaceAction {
+    fun openFile(file: FileRef, preview: Boolean = true) = runWorkspaceAction {
         openWorkspaceFile(file, preview && settings.value.previewTabs)
     }
 
     fun openProjectPicker() = runWorkspaceAction {
-        val root = FileKit.openDirectoryPicker() ?: return@runWorkspaceAction
+        val root = FilePickers.openDirectoryPicker() ?: return@runWorkspaceAction
         retainWorkspaceFileAccess(root)
         executeAction(OpenProject(root))
     }
 
     fun openFilePicker() = runWorkspaceAction {
-        val file = FileKit.openFilePicker() ?: return@runWorkspaceAction
+        val file = FilePickers.openFilePicker() ?: return@runWorkspaceAction
         retainWorkspaceFileAccess(file)
         openWorkspaceFile(file, preview = false)
     }
 
-    private suspend fun openWorkspaceFile(file: PlatformFile, preview: Boolean) {
+    private suspend fun openWorkspaceFile(file: FileRef, preview: Boolean) {
         val projects = workspace.projects.value
         val active = projects[workspace.activeProjectId.value]
         val projectLocation = (listOfNotNull(active) + projects.values.filter { it.id != active?.id })

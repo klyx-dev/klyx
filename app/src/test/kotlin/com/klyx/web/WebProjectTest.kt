@@ -3,9 +3,9 @@ package com.klyx.web
 import com.klyx.lsp.SmartLanguageFeatures
 import com.klyx.runtime.workspace.DocumentLocation
 import com.klyx.runtime.workspace.Workspace
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.path
-import io.github.vinceglb.filekit.resolve
+import com.klyx.core.io.FileRef
+import com.klyx.core.io.path
+import com.klyx.core.io.resolve
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -15,7 +15,7 @@ class WebProjectTest : FunSpec({
     test("preview a sibling HTML file with unsaved CSS without changing the files") {
         val site = createTempDirectory().toFile()
         try {
-            val css = PlatformFile(site).resolve("styles.css")
+            val css = FileRef(site).resolve("styles.css")
             site.resolve("styles.css").writeText("body {}")
             val workspace = Workspace()
             val document = workspace.open(DocumentLocation.Platform(css), "styles.css")
