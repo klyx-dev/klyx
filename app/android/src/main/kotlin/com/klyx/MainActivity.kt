@@ -97,7 +97,7 @@ class MainActivity : ComponentActivity() {
                 mutableStateOf(CrashReporter.loadPending(this))
             }
 
-            RenderApp()
+            com.klyx.App()
 
             pendingCrash.value?.let { report ->
                 CrashReportDialog(

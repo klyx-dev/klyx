@@ -31,7 +31,6 @@ kotlin {
 }
 
 dependencies {
-    api(libs.kmpProcess)
     api(libs.kotlinx.io.core)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)

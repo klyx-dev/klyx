@@ -15,6 +15,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":ui:m3"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
@@ -39,23 +40,6 @@ android {
     compileSdk {
         version = release(libs.versions.android.compileSdk.get().toInt()) {
             minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
-        }
-    }
-
-    flavorDimensions += "design"
-
-    productFlavors {
-        create("classic") {
-            dimension = "design"
-            versionNameSuffix = "-classic"
-            manifestPlaceholders["predictiveBackEnabled"] = "false"
-        }
-
-        create("m3") {
-            dimension = "design"
-            applicationIdSuffix = ".m3"
-            versionNameSuffix = "-m3"
-            manifestPlaceholders["predictiveBackEnabled"] = "true"
         }
     }
 
@@ -111,15 +95,4 @@ android {
         compose = true
         buildConfig = true
     }
-}
-
-fun DependencyHandler.classicImplementation(dependencyNotation: Any): Dependency? =
-    add("classicImplementation", dependencyNotation)
-
-fun DependencyHandler.m3Implementation(dependencyNotation: Any): Dependency? =
-    add("m3Implementation", dependencyNotation)
-
-dependencies {
-    classicImplementation(project(":ui:classic"))
-    m3Implementation(project(":ui:m3"))
 }

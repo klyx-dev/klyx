@@ -13,7 +13,6 @@ import com.klyx.lsp.types.fold
 import com.klyx.platform.OperatingSystem
 import com.klyx.platform.currentOperatingSystem
 import io.github.vinceglb.filekit.path
-import io.matthewnelson.kmp.process.Process
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -123,12 +122,9 @@ class LspSession(
                     LspTransportType.Stdio -> {
                         val resolvedCmd = resolveCommandPath(config.command)
                         println("[LSP] Starting Stdio process for ${config.languageId} ($resolvedCmd)")
-                        val builder = Process.Builder(resolvedCmd)
-                            .args(config.args)
+                        val builder = ProcessBuilder(listOf(resolvedCmd) + config.args)
                             .apply {
-                                config.environment.forEach { (key, value) ->
-                                    environment(key, value)
-                                }
+                                environment().putAll(config.environment)
                             }
                         launchLspProcess(builder, client)
                     }

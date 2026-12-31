@@ -25,13 +25,13 @@ Grab the latest alpha APK from the [Releases](https://github.com/klyx-dev/klyx/r
 ```bash
 git clone https://github.com/klyx-dev/klyx.git
 cd klyx
-./gradlew :app:android:assembleM3Debug
+./gradlew :app:android:assembleDebug
 ```
 
 On Windows, use `gradlew.bat` instead of `./gradlew`.
 
 ```bash
-./gradlew :app:android:installM3Debug
+./gradlew :app:android:installDebug
 ```
 
 ## Translations

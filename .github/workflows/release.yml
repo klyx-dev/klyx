@@ -61,14 +61,14 @@ jobs:
 
           CODE=$((1000 + GITHUB_RUN_NUMBER))
 
-          ./gradlew :app:android:assembleM3Release "-PklyxVersionCode=$CODE" "-PklyxVersionName=$VERSION"
+          ./gradlew :app:android:assembleRelease "-PklyxVersionCode=$CODE" "-PklyxVersionName=$VERSION"
 
       - name: Prepare assets
         run: |
           set -euo pipefail
 
           mkdir -p artifacts
-          cp "app/android/build/outputs/apk/m3/release/android-m3-release.apk" \
+          cp "app/android/build/outputs/apk/release/android-release.apk" \
             "artifacts/klyx-${VERSION}.apk"
 
           cd artifacts

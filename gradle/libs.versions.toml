@@ -12,13 +12,10 @@ androidx-compose-material3-adaptive = "1.3.0"
 androidx-compose-material-icons = "1.7.8"
 androidx-lifecycle = "2.11.1"
 androidx-navigation3 = "1.2.2"
-androidx-navigationevent = "1.2.0"
 androidx-testRunner = "1.7.0"
-composeunstyled = "2.11.0"
 datastore = "1.3.0"
 filekit = "0.17.1"
 junit = "4.13.2"
-kmpProcess = "0.5.0"
 koin = "4.2.2"
 koin-plugin = "1.3.0-Beta1"
 kotest = "6.3.0"
@@ -43,9 +40,7 @@ androidx-activity-compose = { module = "androidx.activity:activity-compose", ver
 androidx-browser = { module = "androidx.browser:browser", version.ref = "androidx-browser" }
 
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "androidx-compose-bom" }
-androidx-compose-runtime = { module = "androidx.compose.runtime:runtime" }
 androidx-compose-foundation = { module = "androidx.compose.foundation:foundation" }
-androidx-compose-ui = { module = "androidx.compose.ui:ui" }
 androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 androidx-compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 androidx-compose-material3 = { module = "androidx.compose.material3:material3", version.ref = "androidx-compose-material3" }
@@ -53,12 +48,10 @@ androidx-compose-material3-adaptive = { module = "androidx.compose.material3.ada
 androidx-compose-material-icons-core = { module = "androidx.compose.material:material-icons-core", version.ref = "androidx-compose-material-icons" }
 androidx-compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended", version.ref = "androidx-compose-material-icons" }
 
-androidx-lifecycle-viewmodelCompose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "androidx-lifecycle" }
 androidx-lifecycle-runtimeCompose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidx-lifecycle" }
 androidx-lifecycle-viewmodelNavigation3 = { module = "androidx.lifecycle:lifecycle-viewmodel-navigation3", version.ref = "androidx-lifecycle" }
 
 androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "androidx-navigation3" }
-androidx-navigationeventCompose = { module = "androidx.navigationevent:navigationevent-compose", version.ref = "androidx-navigationevent" }
 
 androidx-datastore-core = { module = "androidx.datastore:datastore-core", version.ref = "datastore" }
 androidx-datastore-coreOkio = { module = "androidx.datastore:datastore-core-okio", version.ref = "datastore" }
@@ -82,8 +75,6 @@ koin-composeViewmodel = { module = "io.insert-koin:koin-compose-viewmodel" }
 kotest-assertions-core = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
 kotest-runner-junit5 = { module = "io.kotest:kotest-runner-junit5", version.ref = "kotest" }
 
-composeunstyled = { module = "com.composables:composeunstyled", version.ref = "composeunstyled" }
-kmpProcess = { module = "io.matthewnelson.kmp-process:process", version.ref = "kmpProcess" }
 filekit-dialogs = { module = "io.github.vinceglb:filekit-dialogs", version.ref = "filekit" }
 sweeteditorCompose = { module = "io.github.lumkit:sweeteditor-compose", version.ref = "sweeteditorCompose" }
 sweetlineCompose = { module = "io.github.lumkit:sweetline-compose", version.ref = "sweeteditorCompose" }

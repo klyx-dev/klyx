@@ -20,7 +20,6 @@ import com.klyx.lsp.types.OneOf
 import com.klyx.lsp.types.fold
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldNotBe
-import io.matthewnelson.kmp.process.Process
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -34,7 +33,7 @@ class ProcessTransportTest : FunSpec({
             override suspend fun telemetryEvent(params: OneOf<LSPObject, LSPArray>) {}
         }
 
-        val builder = Process.Builder(command = "rust-analyzer")
+        val builder = ProcessBuilder("rust-analyzer")
         val lspServer = launchLspProcess(builder, client)
 
         val initResult = lspServer.initialize(
