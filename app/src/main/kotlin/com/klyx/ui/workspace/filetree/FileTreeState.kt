@@ -314,6 +314,28 @@ class FileTreeState(
     }
 
     /**
+     * Formats [path] relative to [root] using display names from loaded entries
+     */
+    fun displayLocation(path: Path): String {
+        val rootLabel = source.rootName.ifBlank { root.name.ifBlank { "Root" } }
+        if (path == root) return rootLabel
+
+        val children = model.value.children
+        val parts = ArrayDeque<String>()
+        var current: Path? = path
+        var guard = 0
+        while (current != null && current != root && guard < 64) {
+            val parent = current.parent
+            val match = parent?.let { p -> children[p]?.firstOrNull { it.path == current } }
+            val segment = match?.name?.ifBlank { current.name } ?: current.name
+            if (segment.isNotEmpty()) parts.addFirst(segment)
+            current = parent
+            guard++
+        }
+        return if (parts.isEmpty()) rootLabel else "$rootLabel/${parts.joinToString("/")}"
+    }
+
+    /**
      * Returns an error message or null when [name] is acceptable inside [parent].
      */
     fun validateName(parent: Path, name: String, ignorePath: Path? = null): String? {

@@ -36,4 +36,3 @@ plugins {
 include(":app")
 include(":core")
 include(":lsp")
-include(":runtime")

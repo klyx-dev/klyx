@@ -2,8 +2,6 @@ package com.klyx
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -16,7 +14,13 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -24,19 +28,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import com.klyx.core.App
-import android.util.Log
-import com.klyx.core.action.action
-import com.klyx.runtime.action.OpenDocument
-import com.klyx.runtime.settings.SettingsStore
-import com.klyx.runtime.settings.ThemeMode
-import com.klyx.runtime.workspace.DocumentLocation
 import com.klyx.core.io.FilePickers
 import com.klyx.core.io.FileRef
-import com.klyx.core.io.name
-import java.io.File
+import com.klyx.core.log
+import com.klyx.core.settings.SettingsStore
+import com.klyx.core.settings.ThemeMode
+import com.klyx.core.warn
+import com.klyx.ui.theme.KlyxTheme
+import com.klyx.v2.MainScreen
+import com.klyx.v2.workspace.SessionManager
+import com.klyx.v2.workspace.Workspace
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import java.io.File
 
 @SuppressLint("UseKtx")
 class MainActivity : ComponentActivity() {
@@ -57,11 +65,11 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        log("MainActivity.onCreate")
+
         App.global.declare(this)
         FilePickers.init(this)
-        Log.i("App", "MainActivity.onCreate")
 
         setContent {
             val settingsStore: SettingsStore = koinInject()
@@ -69,7 +77,7 @@ class MainActivity : ComponentActivity() {
             val isSystemDark = isSystemInDarkTheme()
             val darkMode by remember {
                 derivedStateOf {
-                    when (settings.themeMode) {
+                    when (settings.appearance.themeMode) {
                         ThemeMode.Dark -> true
                         ThemeMode.Light -> false
                         ThemeMode.System -> isSystemDark
@@ -77,7 +85,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            LaunchedEffect(settings.themeMode) {
+            LaunchedEffect(darkMode) {
                 enableEdgeToEdge(
                     statusBarStyle = SystemBarStyle.auto(
                         darkScrim = 0,
@@ -92,57 +100,23 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            val pendingCrash = remember {
-                mutableStateOf(CrashReporter.loadPending(this))
-            }
-
-            com.klyx.App()
-
-            pendingCrash.value?.let { report ->
-                CrashReportDialog(
-                    report = report,
-                    onDismiss = {
-                        CrashReporter.clearPending(this)
-                        pendingCrash.value = null
-                    },
-                    onCopy = { copyCrashReport(report) },
-                    onShare = {
-                        shareCrashReport(report)
-                        CrashReporter.clearPending(this)
-                        pendingCrash.value = null
-                    },
-                    onOpenIssue = {
-                        openCrashIssue(report)
-                        CrashReporter.clearPending(this)
-                        pendingCrash.value = null
-                    },
-                )
+            KlyxTheme(
+                darkTheme = darkMode,
+                dynamicColor = settings.appearance.dynamicColor
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                ) {
+                    CompositionLocalProvider(
+                        LocalContentColor provides MaterialTheme.colorScheme.onSurface
+                    ) {
+                        MainScreen()
+                    }
+                }
             }
         }
-    }
-
-    private fun copyCrashReport(report: CrashReport) {
-        val clipboard = getSystemService(ClipboardManager::class.java) ?: return
-        clipboard.setPrimaryClip(ClipData.newPlainText("Klyx crash report", report.toShareText()))
-    }
-
-    private fun shareCrashReport(report: CrashReport) {
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "Klyx crash report")
-            putExtra(Intent.EXTRA_TEXT, report.toShareText())
-        }
-        startActivity(Intent.createChooser(intent, "Share crash report"))
-    }
-
-    private fun openCrashIssue(report: CrashReport) {
-        val title = "Crash: ${report.exceptionClass}"
-        val body = report.toShareText().take(6000)
-        val url = "https://github.com/klyx-dev/klyx/issues/new" +
-                "?title=${Uri.encode(title)}" +
-                "&body=${Uri.encode(body)}" +
-                "&labels=crash,alpha"
-        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     }
 
     override fun onResume() {
@@ -209,13 +183,21 @@ class MainActivity : ComponentActivity() {
             if (uri != null) {
                 persistUriPermissionIfAvailable(intent, uri)
                 val file = FileRef(uri)
-                action(
-                    OpenDocument(
-                        location = DocumentLocation.Platform(file = file),
-                        name = file.name,
-                        preview = false
-                    )
-                ).invoke()
+                val app = App.global
+                app.backgroundScope.launch {
+                    try {
+                        app.get<SessionManager>().restoreIfNeeded()
+                        app.get<Workspace>().openFile(
+                            file = file,
+                            select = true,
+                            preview = false,
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        warn("Could not open intent URI $uri", e)
+                    }
+                }
             }
             setIntent(Intent())
         }
@@ -229,7 +211,7 @@ class MainActivity : ComponentActivity() {
         try {
             contentResolver.takePersistableUriPermission(uri, accessFlags)
         } catch (e: Exception) {
-            Log.w("App", "Could not retain access to opened URI $uri", e)
+            warn("Could not retain access to opened URI $uri", e)
         }
     }
 }

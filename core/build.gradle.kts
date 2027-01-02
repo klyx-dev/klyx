@@ -80,6 +80,7 @@ dependencies {
     api(libs.androidx.activity.compose)
 
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.androidx.datastore.core)
 
     testImplementation(libs.kotest.runner.junit5)
     testImplementation(libs.kotest.assertions.core)

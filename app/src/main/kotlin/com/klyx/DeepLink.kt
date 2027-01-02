@@ -1,26 +1,41 @@
 package com.klyx
 
-import com.klyx.core.App
 import android.util.Log
-import com.klyx.core.action.ResultAction
-import com.klyx.runtime.action.OpenDocument
-import com.klyx.runtime.action.OpenProject
-import com.klyx.runtime.workspace.DocumentLocation
-import com.klyx.runtime.workspace.WorkspaceSessionManager
+import com.klyx.core.App
 import com.klyx.core.io.FileRef
-import com.klyx.core.io.name
+import com.klyx.v2.workspace.SessionManager
+import com.klyx.v2.workspace.Workspace
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
+
+sealed interface DeepLinkTarget {
+    data class OpenFile(val file: FileRef) : DeepLinkTarget
+    data class OpenProject(val root: FileRef) : DeepLinkTarget
+}
 
 /** createFile must exclusively create an empty file, including when a second request races it. */
 fun handleDeepLink(url: String, createFile: (String) -> Boolean) {
     val app = App.global
     app.backgroundScope.launch {
         try {
-            app.get<WorkspaceSessionManager>().awaitRestored()
-            resolveDeepLink(url, createFile)?.let { app.actions.execute(it) }
+            val target = resolveDeepLink(url, createFile) ?: return@launch
+            app.get<SessionManager>().restoreIfNeeded()
+            val workspace = app.get<Workspace>()
+            when (target) {
+                is DeepLinkTarget.OpenFile -> {
+                    workspace.openFile(target.file, select = true, preview = false)
+                }
+
+                is DeepLinkTarget.OpenProject -> {
+                    withContext(Dispatchers.Main.immediate) {
+                        workspace.setProject(target.root)
+                    }
+                }
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
@@ -29,7 +44,7 @@ fun handleDeepLink(url: String, createFile: (String) -> Boolean) {
     }
 }
 
-internal fun resolveDeepLink(url: String, createFile: (String) -> Boolean): ResultAction<*>? {
+internal fun resolveDeepLink(url: String, createFile: (String) -> Boolean): DeepLinkTarget? {
     val create = when (url.substringBefore('?')) {
         "klyx://open" -> false
         "klyx://new" -> true
@@ -45,8 +60,8 @@ internal fun resolveDeepLink(url: String, createFile: (String) -> Boolean): Resu
     val metadata = SystemFileSystem.metadataOrNull(target) ?: return null
     val file = FileRef(path)
     return when {
-        metadata.isRegularFile -> OpenDocument(DocumentLocation.Platform(file), file.name)
-        !create && metadata.isDirectory -> OpenProject(file)
+        metadata.isRegularFile -> DeepLinkTarget.OpenFile(file)
+        !create && metadata.isDirectory -> DeepLinkTarget.OpenProject(file)
         else -> null
     }
 }

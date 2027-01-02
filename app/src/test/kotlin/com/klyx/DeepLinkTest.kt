@@ -1,7 +1,6 @@
 package com.klyx
 
-import com.klyx.runtime.action.OpenDocument
-import com.klyx.runtime.action.OpenProject
+import com.klyx.core.io.name
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import java.io.File
@@ -18,13 +17,13 @@ class DeepLinkTest : FunSpec({
 
             fun resolve(url: String) = resolveDeepLink(url) { File(it).createNewFile() }
 
-            (resolve(link("open", directory)) is OpenProject) shouldBe true
-            (resolve(link("new", file)) as OpenDocument).name shouldBe file.name
+            (resolve(link("open", directory)) is DeepLinkTarget.OpenProject) shouldBe true
+            (resolve(link("new", file)) as DeepLinkTarget.OpenFile).file.name shouldBe file.name
             file.readText() shouldBe ""
             file.writeText("keep")
             resolve(link("new", file)) shouldBe null
             file.readText() shouldBe "keep"
-            (resolve(link("open", file)) as OpenDocument).name shouldBe file.name
+            (resolve(link("open", file)) as DeepLinkTarget.OpenFile).file.name shouldBe file.name
             resolve("klyx://new?path=relative") shouldBe null
             resolve("klyx://new?path=%00") shouldBe null
             resolve(link("file", file)) shouldBe null

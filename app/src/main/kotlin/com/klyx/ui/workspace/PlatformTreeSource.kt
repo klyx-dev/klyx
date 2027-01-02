@@ -11,18 +11,24 @@ import android.webkit.MimeTypeMap
 import com.klyx.core.App
 import com.klyx.core.io.FileRef
 import com.klyx.core.io.SafDocument
+import com.klyx.core.io.delete
+import com.klyx.core.io.isDirectory
+import com.klyx.core.io.list
 import com.klyx.core.io.persistPermission
+import com.klyx.core.io.toKotlinxIoPath
 import com.klyx.ui.workspace.filetree.FileTreeCapabilities
 import com.klyx.ui.workspace.filetree.FileTreeEntry
 import com.klyx.ui.workspace.filetree.FileTreeSource
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
-internal fun platformTreeSource(root: FileRef): FileTreeSource {
+internal fun treeSource(root: FileRef): FileTreeSource {
     val uri = (root as? FileRef.Saf)?.uri ?: return LocalFileTreeSource(root)
     return DocumentTreeSource(App.global.get<Context>(), uri)
 }
@@ -156,8 +162,75 @@ internal class DocumentTreeSource(context: Context, private val tree: Uri) : Fil
     override suspend fun delete(path: Path): Unit = mutate {
         require(path != root) { "Cannot delete the project root." }
         val target = uri(path)
-        check(DocumentsContract.deleteDocument(resolver, target)) { "The document provider could not delete this entry." }
+        check(
+            DocumentsContract.deleteDocument(
+                resolver,
+                target
+            )
+        ) { "The document provider could not delete this entry." }
         SafDocument.invalidate(target)
         path.parent?.let { SafDocument.invalidate(uri(it)) }
     }
+}
+
+internal class LocalFileTreeSource(root: FileRef) : FileTreeSource {
+    override val root = root.toKotlinxIoPath()
+
+    override val capabilities = FileTreeCapabilities.All
+
+    private val mutationLock = Mutex()
+
+    override suspend fun createFile(parent: Path, name: String): Path = mutate {
+        child(parent, name).also { createEmptyFile(it) }
+    }
+
+    override suspend fun createDirectory(parent: Path, name: String): Path = mutate {
+        child(parent, name).also { SystemFileSystem.createDirectories(it, mustCreate = true) }
+    }
+
+    override suspend fun rename(path: Path, newName: String): Path = mutate {
+        val parent = requireNotNull(path.parent) { "Cannot rename the filesystem root." }
+        relocate(path, child(parent, newName))
+    }
+
+    override suspend fun move(path: Path, targetDirectory: Path): Path = mutate {
+        relocate(path, Path(targetDirectory, path.name))
+    }
+
+    override suspend fun delete(path: Path) = mutate {
+        require(path != root) { "Cannot delete the workspace root." }
+        FileRef(path).delete(mustExist = true, recursively = true)
+    }
+
+    private fun child(parent: Path, name: String): Path {
+        require(name.isNotBlank() && name != "." && name != ".." && '/' !in name && '\\' !in name && '\u0000' !in name) {
+            "Enter a single file or folder name."
+        }
+        check(SystemFileSystem.metadataOrNull(parent)?.isDirectory == true) {
+            "Parent folder no longer exists."
+        }
+        return Path(parent, name)
+    }
+
+    private fun relocate(path: Path, destination: Path): Path {
+        require(path != root) { "Cannot move the workspace root." }
+        if (path == destination) return path
+        check(!SystemFileSystem.exists(destination)) { "An entry named ${destination.name} already exists." }
+        SystemFileSystem.atomicMove(path, destination)
+        return destination
+    }
+
+    private suspend fun <T> mutate(action: suspend () -> T): T =
+        withContext(Dispatchers.IO) { mutationLock.withLock { action() } }
+
+    override suspend fun list(directory: Path): List<FileTreeEntry> {
+        return withContext(Dispatchers.IO) {
+            val file = FileRef(directory)
+            file.list().map { FileTreeEntry(it.toKotlinxIoPath(), it.isDirectory()) }
+        }
+    }
+}
+
+internal fun createEmptyFile(path: Path) {
+    check(File(path.toString()).createNewFile()) { "An entry named ${path.name} already exists." }
 }

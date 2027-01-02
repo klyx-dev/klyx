@@ -1,8 +1,9 @@
-import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.androidApplication)
+    alias(libs.plugins.aboutlibraries)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.koinCompiler)
     alias(libs.plugins.kotlinSerialization)
@@ -88,7 +89,6 @@ android {
 
 dependencies {
     implementation(project(":core"))
-    implementation(project(":runtime"))
     implementation(project(":lsp"))
 
     implementation(platform(libs.androidx.compose.bom))
@@ -108,14 +108,13 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.serialization.protobuf)
     implementation(libs.ktor.serverCio)
-    implementation(libs.sonner)
 
-    implementation(libs.sweeteditorCompose)
-    implementation(libs.sweetlineCompose)
+    implementation(libs.haumea)
 
     implementation(libs.markdown.renderer)
     implementation(libs.markdown.renderer.m3)
     implementation(libs.markdown.renderer.code)
+    implementation(libs.aboutlibraries.compose.m3)
 
     testImplementation(libs.kotlin.testJunit5)
     testImplementation(libs.kotest.runner.junit5)

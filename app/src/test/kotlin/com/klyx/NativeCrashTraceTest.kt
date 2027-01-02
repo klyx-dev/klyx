@@ -1,5 +1,6 @@
 package com.klyx
 
+import com.klyx.v2.crash.NativeCrashTrace
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

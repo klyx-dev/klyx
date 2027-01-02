@@ -2,6 +2,9 @@ package com.klyx.ui.workspace.filetree
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -9,7 +12,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -30,33 +33,44 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
+import androidx.compose.material.icons.automirrored.outlined.NoteAdd
 import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.outlined.UnfoldLess
+import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material.icons.outlined.VideoFile
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenuPopup
-import androidx.compose.material3.DropdownMenuPopupPositionProvider
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorPosition
-import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -117,11 +131,11 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
@@ -130,7 +144,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.io.files.Path
 import kotlin.math.floor
-import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -164,11 +177,13 @@ fun FileTree(
     val scheme = MaterialTheme.colorScheme
     val colors = TreeColors(
         text = scheme.onSurface,
+        selectedText = scheme.onSecondaryContainer,
         chevron = scheme.onSurfaceVariant,
+        indentGuide = scheme.outlineVariant.copy(alpha = 0.35f),
         error = scheme.error,
         selectedFocused = scheme.secondaryContainer,
-        selectedUnfocused = scheme.surfaceVariant.copy(alpha = 0.6f),
-        dropTint = scheme.primary.copy(alpha = 0.15f),
+        selectedUnfocused = scheme.surfaceContainerHigh,
+        dropTint = scheme.primary.copy(alpha = 0.14f),
         dropBorder = scheme.primary,
         dragSource = scheme.onSurface.copy(alpha = 0.08f),
     )
@@ -177,7 +192,7 @@ fun FileTree(
     val openMenu = remember(state) {
         { row: FileTreeRow?, at: Offset ->
             row?.let { state.select(it.path) }
-            menu = MenuRequest(at, menuItemsRef.value(row))
+            menu = MenuRequest(row = row, items = menuItemsRef.value(row))
         }
     }
     val activate = remember(state) {
@@ -345,52 +360,15 @@ fun FileTree(
         TreeDropTargets(drag, listState, rowHeight, viewportHeight, rowHeightPx)
 
         menu?.let { m ->
-            Box(
-                modifier = Modifier.offset {
-                    IntOffset(m.at.x.roundToInt(), m.at.y.roundToInt())
-                }
-            ) {
-                DropdownMenuPopup(
-                    expanded = true,
-                    onDismissRequest = {
-                        menu = null
-                        focusRequester.requestFocus()
-                    }
-                ) {
-                    val groups = remember(m) {
-                        val groups = mutableListOf<MutableList<FileTreeMenuItem>>()
-                        for (item in m.items) {
-                            if (groups.isEmpty() || item.separatorBefore) groups.add(mutableListOf())
-                            groups.last().add(item)
-                        }
-                        groups
-                    }
-                    groups.forEachIndexed { groupIndex, group ->
-                        if (groupIndex > 0) Spacer(Modifier.height(MenuDefaults.GroupSpacing))
-                        DropdownMenuGroup(
-                            shapes = MenuDefaults.groupShape(groupIndex, groups.size),
-                            interactionSource = remember { MutableInteractionSource() },
-                        ) {
-                            group.forEachIndexed { index, item ->
-                                DropdownMenuItem(
-                                    shape = MenuDefaults.itemShape(index, group.size).shape,
-                                    text = {
-                                        Text(
-                                            item.label,
-                                            color = if (item.destructive) scheme.error else Color.Unspecified,
-                                        )
-                                    },
-                                    enabled = item.enabled,
-                                    onClick = {
-                                        menu = null
-                                        item.onClick()
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            FileTreeMenuSheet(
+                row = m.row,
+                items = m.items,
+                icon = icon,
+                onDismiss = {
+                    menu = null
+                    focusRequester.requestFocus()
+                },
+            )
         }
     }
 
@@ -429,8 +407,10 @@ private fun FileTreeState.handleKeyEvent(
         Key.DirectionRight -> when {
             row == null -> selectIndex(0)
             row.isDirectory && !row.expanded -> expand(row)
-            row.isDirectory && selectedIndex < rows.lastIndex && rows[selectedIndex + 1].depth > row.depth ->
+            row.isDirectory && selectedIndex < rows.lastIndex && rows[selectedIndex + 1].depth > row.depth -> {
                 selectIndex(selectedIndex + 1)
+            }
+
             else -> return false
         }
 
@@ -477,7 +457,9 @@ private fun FileTreeState.handleKeyEvent(
 @Immutable
 private data class TreeColors(
     val text: Color,
+    val selectedText: Color,
     val chevron: Color,
+    val indentGuide: Color,
     val error: Color,
     val selectedFocused: Color,
     val selectedUnfocused: Color,
@@ -486,7 +468,186 @@ private data class TreeColors(
     val dragSource: Color,
 )
 
-private class MenuRequest(val at: Offset, val items: List<FileTreeMenuItem>)
+private class MenuRequest(
+    val row: FileTreeRow?,
+    val items: List<FileTreeMenuItem>,
+)
+
+private val TreeRowShape = RoundedCornerShape(10.dp)
+private val MenuSheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+private val MenuCardShape = RoundedCornerShape(20.dp)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FileTreeMenuSheet(
+    row: FileTreeRow?,
+    items: List<FileTreeMenuItem>,
+    icon: @Composable (FileTreeRow) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Expanded, SheetValue.Hidden),
+    )
+    val scope = rememberCoroutineScope()
+    val dismissWithAnimation: (() -> Unit) -> Unit = { afterDismiss ->
+        if (sheetState.targetValue != SheetValue.Hidden) {
+            scope.launch {
+                sheetState.hide()
+            }.invokeOnCompletion {
+                if (!sheetState.isVisible) {
+                    onDismiss()
+                    afterDismiss()
+                }
+            }
+        }
+    }
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+
+    val groups = remember(items) {
+        val grouped = mutableListOf<MutableList<FileTreeMenuItem>>()
+        for (item in items) {
+            if (grouped.isEmpty() || item.separatorBefore) grouped.add(mutableListOf())
+            grouped.last().add(item)
+        }
+        grouped
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = colors.surfaceContainerLow,
+        shape = MenuSheetShape,
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(color = colors.onSurfaceVariant.copy(alpha = 0.4f))
+        },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(colors.surfaceContainerHigh, RoundedCornerShape(12.dp)),
+                ) {
+                    if (row != null) {
+                        icon(row)
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.FolderOpen,
+                            contentDescription = null,
+                            tint = colors.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = row?.entry?.name ?: "Workspace",
+                        style = typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = when {
+                            row == null -> "Project actions"
+                            row.isDirectory -> "Folder"
+                            else -> row.entry.name.substringAfterLast('.', "").uppercase()
+                                .ifEmpty { "File" }
+                        },
+                        style = typography.labelSmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+                Surface(
+                    onClick = { dismissWithAnimation {} },
+                    shape = CircleShape,
+                    color = colors.surfaceContainer,
+                    border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.45f)),
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Close",
+                            tint = colors.onSurface,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+
+            groups.forEach { group ->
+                Surface(
+                    shape = MenuCardShape,
+                    color = colors.surfaceContainer,
+                    border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column {
+                        group.forEachIndexed { index, item ->
+                            val tint = if (item.destructive) colors.error else colors.onSurface
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = item.enabled) {
+                                        dismissWithAnimation(item.onClick)
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = menuItemIcon(item.label),
+                                    contentDescription = null,
+                                    tint = if (item.enabled) tint else tint.copy(alpha = 0.4f),
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(Modifier.width(14.dp))
+                                Text(
+                                    text = item.label.removeSuffix("..."),
+                                    style = typography.bodyLarge,
+                                    color = if (item.enabled) tint else tint.copy(alpha = 0.4f),
+                                )
+                            }
+                            if (index < group.lastIndex) {
+                                HorizontalDivider(
+                                    color = colors.outlineVariant.copy(alpha = 0.28f),
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun menuItemIcon(label: String): ImageVector = when {
+    label.startsWith("New File") -> Icons.AutoMirrored.Outlined.NoteAdd
+    label.startsWith("New Folder") -> Icons.Outlined.CreateNewFolder
+    label.startsWith("Expand") -> Icons.Outlined.UnfoldMore
+    label.startsWith("Collapse") -> Icons.Outlined.UnfoldLess
+    label.startsWith("Refresh") -> Icons.Outlined.Refresh
+    label.startsWith("Rename") -> Icons.Outlined.DriveFileRenameOutline
+    label.startsWith("Delete") -> Icons.Outlined.DeleteOutline
+    else -> Icons.AutoMirrored.Outlined.InsertDriveFile
+}
 
 @Composable
 private fun FileTreeRowItem(
@@ -502,24 +663,50 @@ private fun FileTreeRowItem(
     icon: @Composable (FileTreeRow) -> Unit,
     onActivate: (FileTreeRow?) -> Unit,
 ) {
+    val isSelected = state.selected == row.path
     Row(
         modifier = Modifier
             .widthIn(min = viewportWidth)
             .height(rowHeight)
-            .padding(horizontal = 2.dp)
-            .clip(MaterialTheme.shapes.extraSmall)
+            .padding(horizontal = 8.dp, vertical = 1.dp)
+            .clip(TreeRowShape)
             .drawBehind {
-                if (drag.source?.path == row.path) drawRect(colors.dragSource)
-                if (state.selected == row.path) {
-                    drawRect(if (focused.value) colors.selectedFocused else colors.selectedUnfocused)
+                if (drag.source?.path == row.path) {
+                    drawRoundRect(
+                        colors.dragSource,
+                        cornerRadius = CornerRadius(10.dp.toPx()),
+                    )
+                }
+                if (isSelected) {
+                    drawRoundRect(
+                        if (focused.value) colors.selectedFocused else colors.selectedUnfocused,
+                        cornerRadius = CornerRadius(10.dp.toPx()),
+                    )
                 }
                 if (drag.target == row.path) {
-                    drawRect(colors.dropTint)
+                    drawRoundRect(
+                        colors.dropTint,
+                        cornerRadius = CornerRadius(10.dp.toPx()),
+                    )
                     drawRoundRect(
                         colors.dropBorder,
-                        cornerRadius = CornerRadius(4.dp.toPx()),
-                        style = Stroke(1.dp.toPx())
+                        cornerRadius = CornerRadius(10.dp.toPx()),
+                        style = Stroke(1.dp.toPx()),
                     )
+                }
+                if (row.depth > 0) {
+                    val baseOffset = 16.dp.toPx()
+                    val step = indent.toPx()
+                    val strokeW = 1.dp.toPx()
+                    for (level in 0 until row.depth) {
+                        val x = baseOffset + level * step
+                        drawLine(
+                            color = colors.indentGuide,
+                            start = Offset(x, 0f),
+                            end = Offset(x, size.height),
+                            strokeWidth = strokeW,
+                        )
+                    }
                 }
             }
             .semantics(mergeDescendants = true) {
@@ -528,7 +715,7 @@ private fun FileTreeRowItem(
                     true
                 }
             }
-            .padding(start = 8.dp + indent * row.depth, end = 8.dp),
+            .padding(start = 8.dp + indent * row.depth, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (row.isDirectory) {
@@ -537,14 +724,23 @@ private fun FileTreeRowItem(
             Spacer(Modifier.width(16.dp))
         }
 
-        Spacer(Modifier.width(2.dp))
-        icon(row)
         Spacer(Modifier.width(4.dp))
+        icon(row)
+        Spacer(Modifier.width(8.dp))
 
         Text(
             text = row.label,
             style = textStyle,
-            color = if (row.failed) colors.error else colors.text,
+            fontWeight = when {
+                isSelected -> FontWeight.SemiBold
+                row.isDirectory -> FontWeight.Medium
+                else -> FontWeight.Normal
+            },
+            color = when {
+                row.failed -> colors.error
+                isSelected && focused.value -> colors.selectedText
+                else -> colors.text
+            },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -562,7 +758,9 @@ private fun Chevron(expanded: Boolean, loading: Boolean, color: Color) {
 
     if (loading && rotation == targetAngle) {
         CircularProgressIndicator(
-            modifier = Modifier.size(14.dp).padding(1.dp),
+            modifier = Modifier
+                .size(14.dp)
+                .padding(1.dp),
             strokeWidth = 1.5.dp,
             color = color
         )
@@ -571,7 +769,9 @@ private fun Chevron(expanded: Boolean, loading: Boolean, color: Color) {
         Icon(
             imageVector = Icons.Outlined.ChevronRight,
             contentDescription = null,
-            modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = rotation },
+            modifier = Modifier
+                .size(16.dp)
+                .graphicsLayer { rotationZ = rotation },
             tint = color
         )
     }

@@ -12,8 +12,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import com.klyx.runtime.workspace.Document
-import com.klyx.runtime.workspace.Workspace
+import com.klyx.v2.workspace.EditorTab
+import com.klyx.v2.workspace.Workspace
 import kotlinx.coroutines.CancellationException
 import org.koin.compose.koinInject
 
@@ -26,19 +26,19 @@ fun Modifier.webPreviewGestures(onPreview: (PreviewAction) -> Unit): Modifier = 
     onLongClick = { onPreview(PreviewAction.ChooseMode) },
 )
 
-private data class PreviewRequest(val document: Document, val action: PreviewAction)
+private data class PreviewRequest(val tab: EditorTab, val action: PreviewAction)
 
 @Composable
-fun rememberWebPreview(): (Document, PreviewAction) -> Unit {
+fun rememberWebPreview(): (EditorTab, PreviewAction) -> Unit {
     var preview by remember { mutableStateOf<PreviewRequest?>(null) }
     val workspace = koinInject<Workspace>()
     var error by remember { mutableStateOf<String?>(null) }
 
-    preview?.let { (document, action) ->
-        var site by remember(document) { mutableStateOf<PreviewSite?>(null) }
-        LaunchedEffect(document) {
+    preview?.let { (val tab, val action) ->
+        var site by remember(tab.id) { mutableStateOf<PreviewSite?>(null) }
+        LaunchedEffect(tab.id) {
             try {
-                site = workspace.previewSite(document)
+                site = workspace.previewSite(tab)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -64,5 +64,5 @@ fun rememberWebPreview(): (Document, PreviewAction) -> Unit {
         )
     }
 
-    return { document, action -> preview = PreviewRequest(document, action) }
+    return { tab, action -> preview = PreviewRequest(tab, action) }
 }

@@ -51,7 +51,7 @@ private fun Path.normalizedSegments(): List<String> {
                 "." -> Unit
                 ".." -> {
                     if (result.isNotEmpty() && result.last() != "..") {
-                        result.removeLast()
+                        result.removeAt(result.lastIndex)
                     } else {
                         result.add("..")
                     }

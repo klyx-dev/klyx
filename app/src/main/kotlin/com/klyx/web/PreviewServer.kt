@@ -1,12 +1,12 @@
 package com.klyx.web
 
-import com.klyx.core.utils.isFileUri
 import com.klyx.core.io.FileRef
 import com.klyx.core.io.findChild
 import com.klyx.core.io.isRegularFile
 import com.klyx.core.io.path
 import com.klyx.core.io.readString
 import com.klyx.core.io.source
+import com.klyx.core.utils.isFileUri
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -21,13 +21,13 @@ import io.ktor.server.response.respondOutputStream
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
-import java.io.File
-import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.io.asInputStream
 import kotlinx.io.buffered
+import java.io.File
+import java.util.UUID
 
 private const val loopback = "127.0.0.1"
 

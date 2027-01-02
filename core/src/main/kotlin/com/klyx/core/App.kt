@@ -1,5 +1,7 @@
 package com.klyx.core
 
+import android.content.Context
+import android.content.pm.ApplicationInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisallowComposableCalls
 import androidx.compose.runtime.LaunchedEffect
@@ -15,6 +17,7 @@ import kotlinx.coroutines.withContext
 import org.koin.core.KoinApplication
 import org.koin.dsl.koinApplication
 import org.koin.mp.KoinPlatform
+import java.io.File
 import kotlin.reflect.KClass
 
 /**
@@ -36,7 +39,10 @@ class App internal constructor(
     private val disposables = mutableSetOf<Disposable>()
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    val actions = ActionDispatcher(appScope)
+    val actions = ActionDispatcher(
+        parentScope = appScope,
+        onError = { e -> warn("Action failed: ${e.message}", e) },
+    )
 
     /** Cancels the app's scopes. Nothing is usable afterwards. */
     fun close() {
@@ -112,3 +118,16 @@ inline fun Debug(crossinline block: @DisallowComposableCalls suspend App.() -> U
         }
     }
 }
+
+fun App.isDebugMode(): Boolean {
+    val context: Context = get()
+    return (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+}
+
+/**
+ * Android application context.
+ */
+val App.applicationContext: Context get() = get()
+
+val App.settingsFile: File
+    get() = applicationContext.filesDir.resolve("settings.json")

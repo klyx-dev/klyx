@@ -3,7 +3,6 @@ package com.klyx.di
 import com.klyx.core.App
 import com.klyx.core.action.ActionRegistrationManager
 import com.klyx.core.init.InitializerManager
-import com.klyx.runtime.workspace.WorkspaceSessionManager
 import kotlinx.coroutines.launch
 import org.koin.core.KoinApplication
 
@@ -24,7 +23,5 @@ fun startApp(koinApplication: KoinApplication, initializeDesign: suspend () -> U
     val disposable = koin.get<ActionRegistrationManager>().register()
     app.addDisposable(disposable)
 
-    val job = koin.get<WorkspaceSessionManager>().start()
-    app.addDisposable { job.cancel() }
     return koinApplication
 }

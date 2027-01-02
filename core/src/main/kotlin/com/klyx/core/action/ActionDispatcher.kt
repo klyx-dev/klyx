@@ -9,6 +9,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.klyx.core.App
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
@@ -25,36 +26,46 @@ import kotlinx.serialization.serializer
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.update
-import kotlin.experimental.ExperimentalTypeInference
 import kotlin.reflect.KClass
 
 val LocalActions = staticCompositionLocalOf { App.global.actions }
 
-class ActionDispatcher(parentScope: CoroutineScope) : ActionContext {
+class ActionDispatcher(
+    parentScope: CoroutineScope,
+    private val onError: (Throwable) -> Unit = {},
+) : ActionContext {
+
+    private val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        onError(throwable)
+    }
 
     private val scope = CoroutineScope(
-        parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job])
+        parentScope.coroutineContext +
+                SupervisorJob(parentScope.coroutineContext[Job]) +
+                exceptionHandler
     )
 
-    override val dispatcher get() = this
+    override val dispatcher: ActionDispatcher get() = this
 
     private class Entry<A : ResultAction<R>, R>(
         val type: KClass<A>,
         val serializer: KSerializer<A>,
-        val handler: ResultActionHandler<A, R>
+        val handler: ResultActionHandler<A, R>,
+        val meta: ActionMeta?,
     ) {
         fun registerSerializer(builder: PolymorphicModuleBuilder<ResultAction<*>>) {
             builder.subclass(type, serializer)
         }
     }
 
-    private class State(val entries: Map<KClass<*>, Entry<*, *>>) {
+    private class State(val entries: Map<KClass<*>, List<Entry<*, *>>>) {
         val json: Json by lazy {
             Json {
+                ignoreUnknownKeys = true
                 serializersModule = SerializersModule {
                     polymorphic(ResultAction::class) {
-                        for (entry in entries.values) {
-                            entry.registerSerializer(this)
+                        for (stack in entries.values) {
+                            stack.lastOrNull()?.registerSerializer(this)
                         }
                     }
                 }
@@ -64,28 +75,47 @@ class ActionDispatcher(parentScope: CoroutineScope) : ActionContext {
 
     private val state = AtomicReference(State(emptyMap()))
 
-    fun isRegistered(type: KClass<*>) = type in state.load().entries
+    fun isRegistered(type: KClass<*>): Boolean =
+        state.load().entries[type].isNullOrEmpty().not()
 
     fun <A : ResultAction<R>, R> register(
         type: KClass<A>,
         serializer: KSerializer<A>,
+        meta: ActionMeta? = null,
         handler: ResultActionHandler<A, R>,
     ): Registration {
-        val entry = Entry(type, serializer, handler)
+        val entry = Entry(type, serializer, handler, meta)
         state.update { s ->
-            check(type !in s.entries) { "Action ${type.simpleName} is already registered" }
-            State(s.entries + (type to entry))
+            val current = s.entries[type].orEmpty()
+            State(s.entries + (type to (current + entry)))
         }
         return Registration {
-            state.update { s -> if (s.entries[type] === entry) State(s.entries - type) else s }
+            state.update { s ->
+                val current = s.entries[type] ?: return@update s
+                val updated = current.filterNot { it === entry }
+                val nextMap = if (updated.isEmpty()) s.entries - type else s.entries + (type to updated)
+                State(nextMap)
+            }
         }
     }
 
+    fun registeredActions(): List<RegisteredAction> =
+        state.load().entries.values.mapNotNull { stack ->
+            val entry = stack.lastOrNull() ?: return@mapNotNull null
+            val meta = entry.meta ?: return@mapNotNull null
+            RegisteredAction(
+                meta = meta,
+                invoke = {
+                    dispatch(Json.decodeFromString(entry.serializer, "{}"))
+                },
+            )
+        }
+
+    @Suppress("UNCHECKED_CAST")
     @IgnorableReturnValue
     suspend fun <R> execute(action: ResultAction<R>): R {
-        // Registration ties each concrete action class to its handler and result type.
-        @Suppress("UNCHECKED_CAST")
-        val entry = state.load().entries[action::class] as Entry<ResultAction<R>, R>?
+        val entry = state.load()
+            .entries[action::class]?.lastOrNull() as Entry<ResultAction<R>, R>?
             ?: throw ActionNotRegisteredException(action::class)
 
         return try {
@@ -93,7 +123,9 @@ class ActionDispatcher(parentScope: CoroutineScope) : ActionContext {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
-            throw ActionException(action, e)
+            val wrapped = ActionException(action, e)
+            onError(wrapped)
+            throw wrapped
         }
     }
 
@@ -113,59 +145,56 @@ class ActionDispatcher(parentScope: CoroutineScope) : ActionContext {
 }
 
 @PublishedApi
-internal inline fun <reified A : ResultAction<*>> defaultAction(): A = Json.decodeFromString(serializer<A>(), "{}")
+internal inline fun <reified A : ResultAction<*>> ActionDispatcher.defaultAction(): A =
+    Json.decodeFromString(serializer<A>(), "{}")
 
 @IgnorableReturnValue
-inline fun <reified A : Action> ActionDispatcher.register(handler: ActionHandler<A>) =
-    register(A::class, serializer<A>(), handler)
-
-inline fun <reified A : ResultAction<*>> ActionDispatcher.dispatch(): Job = dispatch(defaultAction<A>())
-
-suspend inline fun <reified A : Action> ActionDispatcher.execute() = execute(defaultAction<A>())
-
-/** Runs the action in the caller's coroutine and returns the handler's result. */
-@IgnorableReturnValue
-suspend fun <R> executeAction(action: ResultAction<R>): R = App.global.actions.execute(action)
-
-/** Starts the action in the dispatcher scope. Await the returned deferred for its result. */
-fun <R> dispatchActionAsync(action: ResultAction<R>): Deferred<R> = App.global.actions.dispatchAsync(action)
-
-/** Starts the action in the dispatcher scope and returns a job for cancellation or joining. */
-@IgnorableReturnValue
-fun dispatchAction(action: ResultAction<*>): Job = App.global.actions.dispatch(action)
-
-inline fun <reified A : ResultAction<*>> action(): () -> Unit = action(defaultAction<A>())
-
-fun action(action: ResultAction<*>): () -> Unit = { dispatchAction(action) }
+inline fun <reified A : Action> ActionDispatcher.register(
+    meta: ActionMeta? = null,
+    handler: ActionHandler<A>,
+): Registration = register(A::class, serializer<A>(), meta, handler)
 
 @IgnorableReturnValue
-fun callAction(action: ResultAction<*>): Job = dispatchAction(action)
+inline fun <reified A : ResultAction<R>, R> ActionDispatcher.registerResult(
+    meta: ActionMeta? = null,
+    handler: ResultActionHandler<A, R>,
+): Registration = register(A::class, serializer<A>(), meta, handler)
 
-fun <T> actionWith(transform: (T) -> ResultAction<*>): (T) -> Unit =
-    { value -> dispatchAction(transform(value)) }
+inline fun <reified A : ResultAction<*>> ActionDispatcher.dispatch(): Job =
+    dispatch(defaultAction<A>())
 
-@OptIn(ExperimentalTypeInference::class)
-@IgnorableReturnValue
-@OverloadResolutionByLambdaReturnType
-inline fun <reified A : Action> action(handler: ActionHandler<A>): Registration =
-    App.global.actions.register(handler)
-
-inline fun <reified A : ResultAction<R>, R> resultAction(handler: ResultActionHandler<A, R>): Registration =
-    App.global.actions.register(A::class, serializer<A>(), handler)
+suspend inline fun <reified A : Action> ActionDispatcher.execute() =
+    execute(defaultAction<A>())
 
 @Composable
-inline fun <reified A : Action> OnAction(noinline handler: suspend ActionContext.(A) -> Unit) {
+inline fun <reified A : Action> OnAction(
+    meta: ActionMeta? = null,
+    noinline handler: suspend ActionContext.(A) -> Unit,
+) {
+    val dispatcher = LocalActions.current
     val current by rememberUpdatedState(handler)
-    DisposableEffect(Unit) {
-        val registration = action<A> { a -> current(this, a) }
+    DisposableEffect(dispatcher, meta) {
+        val registration = dispatcher.register(A::class, serializer<A>(), meta) { a ->
+            current(this, a)
+        }
         onDispose { registration.unregister() }
     }
 }
 
 @IgnorableReturnValue
-fun ResultAction<*>.dispatch(): Job = dispatchAction(this)
+fun ResultAction<*>.dispatch(): Job = App.global.actions.dispatch(this)
 
-fun <R> ResultAction<R>.dispatchAsync(): Deferred<R> = dispatchActionAsync(this)
+fun <R> ResultAction<R>.dispatchAsync(): Deferred<R> = App.global.actions.dispatchAsync(this)
 
 @IgnorableReturnValue
-suspend fun <R> ResultAction<R>.execute(): R = executeAction(this)
+suspend fun <R> ResultAction<R>.execute(): R = App.global.actions.execute(this)
+
+inline fun <reified A : Action> action(
+    meta: ActionMeta? = null,
+    handler: ActionHandler<A>,
+): Registration = App.global.actions.register(meta, handler)
+
+inline fun <reified A : ResultAction<R>, R> resultAction(
+    meta: ActionMeta? = null,
+    handler: ResultActionHandler<A, R>,
+): Registration = App.global.actions.registerResult(meta, handler)
